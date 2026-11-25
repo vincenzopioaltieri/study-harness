@@ -1,0 +1,321 @@
+<p align="center">
+  <img src="assets/banner.svg" alt="study-harness — Local-first, deterministic adaptive university learning harness for Google Antigravity" width="100%" />
+</p>
+
+<p align="center">
+  <a href="#quick-start"><img src="https://img.shields.io/badge/Google_Antigravity-Native_Rules_%26_Skills-38BDF8?style=for-the-badge" alt="Google Antigravity Native" /></a>
+  <a href="#prerequisites"><img src="https://img.shields.io/badge/Python-3.12%2B-34D399?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.12+" /></a>
+  <a href="#architecture"><img src="https://img.shields.io/badge/Storage-Zero_External_DB-A78BFA?style=for-the-badge" alt="Zero External DB" /></a>
+  <a href="#core-features"><img src="https://img.shields.io/badge/Scheduler-Clean--Room_FSRS--6-FBBF24?style=for-the-badge" alt="FSRS-6 Scheduler" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-E2E8F0?style=for-the-badge" alt="MIT License" /></a>
+</p>
+
+<p align="center">
+  <strong>Stop chatting with disposable PDF wrappers.</strong><br/>
+  <code>study-harness</code> turns Google Antigravity into a local-first, exam-governed university tutor backed by an objective Course Knowledge Base, an immutable 6-dimension Student Model, and a clean-room FSRS-6 scheduler — with zero web server and zero external database.
+</p>
+
+<p align="center">
+  <a href="#why-study-harness">Why study-harness?</a> ·
+  <a href="#core-features">Core Features</a> ·
+  <a href="#architecture">Architecture</a> ·
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#daily-workflows">Daily Workflows</a> ·
+  <a href="#inspecting-progress--auditing-integrity">CLI &amp; Auditing</a> ·
+  <a href="#credits--licensing">Credits &amp; License</a>
+</p>
+
+---
+
+## Why `study-harness`?
+
+Generic "chat with your PDF" assistants forget what you struggled with yesterday, hallucinate grades in hindsight, skip handwritten derivations and diagrams, and ignore when your exam actually happens.
+
+`study-harness` enforces a strict **dual-model architecture** completely on your local filesystem:
+
+1. **Objective Course Knowledge Base (`courses/<slug>/kb/`)** — Concepts, atomic propositions, jointly-entailing proof chains, and past-exam problems extracted with SHA-256 provenance and separated by authority (`professor`, `professor_exam`, `external`).
+2. **Immutable Student Knowledge Model (`courses/<slug>/student/`)** — Append-only pre-committed grading rubrics and assessment events deterministically rebuilt into a 6-dimension mastery snapshot and FSRS-6 review schedule.
+3. **Exam Governance (`courses/<slug>/EXAMRULES.md`)** — Exam dates, language, rigor level, required modalities, allowed aids, and professor traps loaded before every study, practice, or review turn.
+
+<p align="center">
+  <img src="assets/learning-loop.svg" alt="Active university pedagogy loop, 6-dimension student model, and comparison against generic PDF chatbots" width="100%" />
+</p>
+
+---
+
+## Core Features
+
+| Pillar | What `study-harness` Enforces |
+| :--- | :--- |
+| **Multimodal Ingestion** | Ingests `PDF`, `PNG`/`JPEG` handwritten notes, `Markdown`/`LaTeX`, and past exams via 3-call Poppler page triage (`blank_or_cover`, `digital_text_clean`, `visual_or_math_heavy`), bounded chunking, selective PNG rendering, and a **100% page-coverage Anomaly Report**. |
+| **Source Authority Separation** | Maps folder provenance strictly (`sources/professor/` → `professor`, `sources/exams/` → `professor_exam`, `sources/external/` → `external`). External intuition is tagged `[External context]` in chat and never silently overrides professor notation or hypotheses. |
+| **Course KB & Prerequisite DAG** | Two-tier model (`c_<slug>` concepts + `p_<12hex>` propositions + `ch_<12hex>` reasoning chains + `pr_<12hex>` problems) with pure-Python bilingual BM25 deduplication (`k1=1.2, b=0.75`), proof-preserving chain simplification, and cycle-checked Mermaid prerequisite DAGs. |
+| **Active Pedagogy & 6 Modalities** | Structured phases (`Probe → Plan DAG → Predict → Teach → Check → R0–R5 Practice`) operating 1 step per turn across `recall`, `explanation`, `derivation`, `problem_solving`, `application`, and `transfer` — including handwritten photo grading. |
+| **Anti-Hindsight Grading & Receipts** | Every FSRS-eligible check locks its criteria and traps into `rubrics_committed.jsonl` **before** grading. Assessments append immutably to `assessments.jsonl`, emit a transparent 1-line receipt, and support instant append-only disputes via `log-override`. |
+| **6-Dimension Student Model** | Deterministically rebuilds `student/state.json` across Answer Quality, Evidence-Shrunk Mastery (5 tiers with multi-day independence gates), Confidence Calibration, Consistency/Oscillation, Active Misconceptions, and Exam Readiness. |
+| **Clean-Room FSRS-6 + Exam Capping** | Pure-Python 21-parameter FSRS-6 (`04:00` day rollover, `S_MIN = 0.01`, same-day short-term stability) with exam-deadline interval capping (`R(exam) >= 0.92`, final buffer days), 6-factor priority ranking, and anti-repeat modality rotation. |
+
+> [!IMPORTANT]
+> **Hard deterministic boundary**: Antigravity handles reasoning, vision, and Socratic dialogue via `.agents/`, while **every write** to `kb/` and `student/` flows exclusively through `scripts/*.py` with atomic POSIX writes (`fsync` + `os.replace` + directory `fsync`), per-course `.lock` files, and fail-closed `schema_version: 1` checks.
+
+---
+
+## Architecture
+
+<p align="center">
+  <img src="assets/architecture.svg" alt="study-harness end-to-end deterministic architecture" width="100%" />
+</p>
+
+### Repository Layout
+
+```text
+study-harness/
+├── .agents/
+│   ├── rules/
+│   │   └── tutor-core.md                     # Always-on rigor, authority, rubric & receipt contract
+│   └── skills/
+│       ├── ingest-course/                    # Multimodal scan, chunked vision read, BM25 dedup, report
+│       ├── study-session/                    # Daily startup, Prober, DAG Planner, Teacher, R0-R5 Practitioner
+│       └── review-queue/                     # Prioritized FSRS-6 due queue & modality-rotated revision
+├── scripts/
+│   ├── ingest.py                             # doctor, scan, plan, render, report (Poppler triage)
+│   ├── kb.py                                 # init, commit, candidates, show, search, validate-dag
+│   ├── student.py                            # commit-rubric, log-assessment, log-override, rebuild, status, verify
+│   └── schedule.py                           # recommend, explain (clean-room FSRS-6 + exam capping)
+├── courses/
+│   ├── _template/EXAMRULES.md                # Starter governance template (tracked)
+│   └── <slug>/                               # Local course workspace (gitignored by default)
+│       ├── EXAMRULES.md
+│       ├── sources/{professor,exams,external}/   # Strictly read-only inputs
+│       ├── kb/{ingest_manifest.json,*.jsonl}     # Objective Course Knowledge Base
+│       └── student/{rubrics_committed,assessments}.jsonl + state.json
+├── tests/                                    # stdlib unittest suite (test_{ingest,kb,schedule,student}.py)
+└── docs/BLUEPRINT.md                         # Full schemas, formulas & design specification
+```
+
+For full JSONL schemas, 6-dimension math, and FSRS-6 design notes, see [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md).
+
+---
+
+## Quick Start
+
+### Prerequisites
+
+- **Google Antigravity IDE** or the **`agy` CLI** (workspace automatically discovers `.agents/rules/` and `.agents/skills/`).
+- **Python 3.12+** with **`PyYAML`**.
+- **Poppler CLI utilities**: `pdfinfo`, `pdftotext`, `pdftoppm`, `pdfimages`.
+
+```bash
+# Ubuntu / Debian
+sudo apt-get update && sudo apt-get install -y poppler-utils python3-yaml
+
+# macOS (Homebrew)
+brew install poppler
+python3 -m pip install pyyaml
+```
+
+### 1. Clone & Run Preflight
+
+```bash
+git clone https://github.com/vincenzopioaltieri/study-harness.git
+cd study-harness
+python3 scripts/ingest.py doctor
+```
+
+Confirm `"ok": true` (verifies Python `>= 3.12`, `PyYAML`, and all four Poppler binaries).
+
+### 2. Initialize a Course & Drop Materials
+
+```bash
+python3 scripts/kb.py init numerical-analysis
+```
+
+This creates `courses/numerical-analysis/` (automatically gitignored by `.gitignore` so personal records and copyrighted lecture materials stay local):
+
+```text
+courses/numerical-analysis/
+├── EXAMRULES.md
+├── sources/
+│   ├── professor/    # Official slides, lecture notes, professor handouts
+│   ├── exams/        # Past written/oral exam papers & official solutions
+│   └── external/     # Textbooks, papers, personal supplementary notes
+├── kb/
+└── student/
+```
+
+### 3. Configure `EXAMRULES.md`
+
+Edit `courses/<slug>/EXAMRULES.md` before your first session to declare exam dates, language, rigor expectations, required modalities, and professor traps.
+
+<details>
+<summary><strong>View example <code>EXAMRULES.md</code> frontmatter &amp; sections</strong></summary>
+
+```markdown
+---
+schema_version: 1
+course_slug: numerical-analysis
+course_title: Numerical Analysis
+exam_language: en
+material_languages: [en]
+exam_dates: ["2026-06-18", "2026-07-09"]
+modalities_required: [recall, explanation, derivation, problem_solving, application, transfer]
+rigor_level: proof_and_computation
+allowed_aids: []
+forbidden_shortcuts: ["citing condition number bounds without verifying invertibility"]
+exam_relevance_overrides: {}
+desired_retention: 0.90
+---
+
+# Exam Governance Rules
+
+## 1. Exam Format & Timing
+- 2-hour closed-book written exam (2 proofs + 2 numerical exercises) followed by an oral check.
+
+## 2. Grading Rubric & Partial Credit
+- Every theorem invocation requires checking all hypotheses explicitly.
+
+## 3. Permitted & Forbidden Theorems
+- Standard norm axioms may be cited; perturbation bounds for Ax = b must be derived in full.
+
+## 4. Known Professor Traps
+- Inverting ||b|| <= ||A|| ||x|| in the wrong direction when bounding relative forward error.
+```
+
+</details>
+
+---
+
+## Daily Workflows
+
+Open the `study-harness` workspace in **Google Antigravity** (or run `agy`) and invoke the three Skills naturally or by skill name:
+
+### 1. Ingest Course Materials (`/ingest-course`)
+
+Drop lecture PDFs, handwritten note photos (`PNG`/`JPEG`), Markdown/LaTeX notes, or past exams into `courses/<slug>/sources/{professor,exams,external}/`, then prompt:
+
+> *"Ingest all new materials in `numerical-analysis` using `/ingest-course`."*
+
+**What happens:**
+1. Runs `ingest.py scan` (SHA-256 deduplication + Poppler PDF triage) and `ingest.py plan` (bounded 3–5 visual/math or 6–10 clean-text page chunks).
+2. Renders visual/math PDF pages via `ingest.py render` and reads PNGs/photos directly with Antigravity vision — transcribing equations into LaTeX and flagging clipped/illegible regions rather than guessing.
+3. Deduplicates serially against existing concepts/propositions using `kb.py candidates` (bilingual BM25) and commits atomically via `kb.py commit`.
+4. Runs `ingest.py report --markdown`, `student.py rebuild`, and `student.py verify`, presenting a **100% page-coverage Anomaly Report** for spot-checking.
+
+### 2. Guided Study & Practice (`/study-session`)
+
+Start a daily study session or submit a text, LaTeX, or handwritten photo solution:
+
+> *"Start a `/study-session` for `numerical-analysis`."*
+
+**What you see:**
+- **Daily startup summary**: exam countdown, `course_exam_readiness`, mastery tier counts, and top recommended concepts with target modalities.
+- **Adaptive phase selection**: diagnostic **Prober** (`fsrs_eligible: false`), cycle-validated Mermaid **Planner** (`kb.py validate-dag`), 1-step-per-turn **Teacher** (`predict -> teach -> check`), or **Practitioner** (`R0–R5` hint ladder with post-conclude pause).
+- **Pre-committed rubric + transparent 1-line receipt** after every graded check:
+
+```text
+[evt_019a2f08a410 | c_condition_number (derivation) | q=2 R2 | mastery=0.1450 (emerging) | due=2026-11-26T04:00:00+01:00]
+```
+
+- **Instant dispute overrides**: if you disagree with a grade, hint rung, or misconception diagnosis, reply with your reasoning (e.g., *"My photo already stated `||b|| <= ||A|| ||x||` on line 1; that hint was only notation."*). The tutor inspects the evidence and immediately logs an append-only `assessment_override` via `student.py log-override` without mutating historical lines:
+
+```text
+[evt_019a2f08a410 | c_condition_number (derivation) | q=3 R1 | mastery=0.2250 (emerging) | due=2026-11-25T04:00:00+01:00]
+```
+
+### 3. Spaced-Repetition Exam Revision (`/review-queue`)
+
+Clear due items or drill high-risk exam topics:
+
+> *"Run my `/review-queue` for `numerical-analysis`."*
+
+**What you see:**
+- Prioritized FSRS-6 queue ordered by the 6-factor composite score (`memory 0.30`, `exam 0.22`, `prereq 0.15`, `weakness 0.15`, `inconsistency 0.10`, `difficulty 0.08`).
+- Automatic **modality rotation** and explicit targeting of active misconceptions so you cannot overfit to a single flashcard phrasing.
+- Post-session readiness delta comparing before/after `course_exam_readiness` and updated due dates.
+
+> [!TIP]
+> You can upload a photo of handwritten math derivations directly in chat during `/study-session` or `/review-queue`. The tutor inspects the image, asks to clarify any smudged symbol before penalizing it, and records the reference in `assessments.jsonl`.
+
+---
+
+## Inspecting Progress & Auditing Integrity
+
+Every state query and integrity check can also be run directly from your terminal:
+
+```bash
+# Check overall exam readiness, mastery tiers & due count
+python3 scripts/student.py status --course <slug>
+
+# Get the top 5 study/review priorities with target modalities
+python3 scripts/schedule.py recommend --course <slug> --limit 5
+
+# Inspect why a concept ranked high or had its interval exam-capped
+python3 scripts/schedule.py explain --course <slug> --concept <concept_id>
+
+# Audit full course integrity (schemas, hashes, DAG acyclicity, ledger parity)
+python3 scripts/student.py verify --course <slug>
+
+# Deterministically rebuild student/state.json from immutable JSONL ledgers
+python3 scripts/student.py rebuild --course <slug>
+```
+
+<details>
+<summary><strong>Full CLI Reference (all 4 scripts)</strong></summary>
+
+#### `scripts/ingest.py`
+| Command | Purpose |
+| :--- | :--- |
+| `python3 scripts/ingest.py doctor` | Verify Python `>= 3.12`, `PyYAML`, and Poppler (`pdfinfo`, `pdftotext`, `pdftoppm`, `pdfimages`). |
+| `python3 scripts/ingest.py scan --course <slug>` | Hash `sources/` (`SHA-256`), assign authority, detect duplicates, and triage PDF pages. |
+| `python3 scripts/ingest.py plan --course <slug> [--source <id>] [--pages A-B]` | Emit bounded pending extraction chunks (supports slicing large PDFs). |
+| `python3 scripts/ingest.py render --course <slug> --source <id> --pages A-B [--dpi 150]` | Render PDF page range into `courses/<slug>/.cache/pages/`. |
+| `python3 scripts/ingest.py report --course <slug> [--markdown]` | Assert 100% page coverage on completed PDFs and format the Anomaly Report. |
+
+#### `scripts/kb.py`
+| Command | Purpose |
+| :--- | :--- |
+| `python3 scripts/kb.py init <slug>` | Scaffold a new course directory from `courses/_template/EXAMRULES.md`. |
+| `python3 scripts/kb.py candidates --course <slug> --stdin [--top-k 5]` | Retrieve top-K bilingual BM25 duplicate candidates for proposed KB items. |
+| `python3 scripts/kb.py commit --course <slug> --stdin` | Validate schemas, check DAG acyclicity, simplify chains, and commit atomically. |
+| `python3 scripts/kb.py show --course <slug> [--concept <id>]` | Inspect course KB counts or a specific concept with its propositions, chains, and problems. |
+| `python3 scripts/kb.py search --course <slug> --query "<text>" [--limit 5]` | Search the Course KB via bilingual BM25. |
+| `python3 scripts/kb.py validate-dag --course <slug> [--stdin]` | Validate acyclicity of the Course KB graph or a Mermaid flowchart DAG from stdin. |
+
+#### `scripts/student.py`
+| Command | Purpose |
+| :--- | :--- |
+| `python3 scripts/student.py commit-rubric --course <slug> --stdin` | Pre-commit immutable grading criteria and common traps before grading. |
+| `python3 scripts/student.py log-assessment --course <slug> --stdin [--now <ISO>]` | Validate cross-field invariants, append assessment, rebuild state, print 1-line receipt. |
+| `python3 scripts/student.py log-override --course <slug> --stdin [--now <ISO>]` | Re-validate patched fields, append immutable override, rebuild state, print updated receipt. |
+| `python3 scripts/student.py rebuild --course <slug> [--now <ISO>]` | Deterministically replay ledgers into unified 6-dimension `student/state.json`. |
+| `python3 scripts/student.py status --course <slug>` | Print exam countdown, `course_exam_readiness`, tier counts, and due summary. |
+| `python3 scripts/student.py verify --course <slug>` | Run full course integrity audit (returns exit code `0` iff `"ok": true`). |
+
+#### `scripts/schedule.py`
+| Command | Purpose |
+| :--- | :--- |
+| `python3 scripts/schedule.py recommend --course <slug> [--limit N] [--now <ISO>]` | Rank concepts by 6-factor composite priority with recommended modality. |
+| `python3 scripts/schedule.py explain --course <slug> --concept <id> [--now <ISO>]` | Print exact 6-factor score breakdown and exam-capping explanation for one concept. |
+
+</details>
+
+### Running the Test Suite
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+*(Also runnable with `pytest -q` if `pytest` is installed.)*
+
+---
+
+## Credits & Licensing
+
+### Pedagogical Inspiration & Clean-Room Statement
+- **LearnHarness (`AGPL-3.0`)**: `study-harness` draws conceptual and pedagogical inspiration from LearnHarness's active tutoring ideas (phase separation, pre-committed grading criteria, `R0–R5` hint ladder, miss-class taxonomy, and jointly-entailing reasoning chains). **`study-harness` is an independent clean-room implementation**: all Python scripts, schemas, Antigravity rules, and skill prompts were written from scratch with zero copied source code or literal prompt text from LearnHarness.
+- **FSRS-6 Open Specification**: [`scripts/schedule.py`](scripts/schedule.py) implements the 21-parameter **open-spaced-repetition FSRS-6 mathematical specification** clean-room in pure Python, with unit tests in [`tests/test_schedule.py`](tests/test_schedule.py) verifying numerical parity (`<= 1e-6`) against reference vectors from MIT-licensed `py-fsrs`.
+- **Ecosystem & Tools**: Built for use with **Google Antigravity**, **Poppler**, and **PyYAML**. *Disclaimer: `study-harness` is an independent open-source project and is not affiliated with, endorsed by, or sponsored by Google.*
+
+### License
+
+Released under the [MIT License](LICENSE). Copyright (c) 2026 `vincenzopioaltieri`.

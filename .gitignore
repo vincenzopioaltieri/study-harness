@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+courses/*
+!courses/_template/
+courses/*/.cache/
+courses/*/.lock
+.scratch/
+*.tmp-*

@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-label="study-harness — Local-first, deterministic adaptive university learning harness for Google Antigravity">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B1120"/>
+      <stop offset="55%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#111C33"/>
+    </linearGradient>
+    <radialGradient id="glowCyan" cx="18%" cy="30%" r="42%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowViolet" cx="85%" cy="75%" r="45%">
+      <stop offset="0%" stop-color="#A78BFA" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#A78BFA" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="emblemStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="50%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#A78BFA"/>
+    </linearGradient>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#334155" opacity="0.45"/>
+    </pattern>
+  </defs>
+
+  <!-- Card frame -->
+  <rect x="2" y="2" width="1196" height="316" rx="18" fill="url(#bg)" stroke="#1E293B" stroke-width="2"/>
+  <rect x="2" y="2" width="1196" height="316" rx="18" fill="url(#dots)"/>
+  <rect x="2" y="2" width="1196" height="316" rx="18" fill="url(#glowCyan)"/>
+  <rect x="2" y="2" width="1196" height="316" rx="18" fill="url(#glowViolet)"/>
+
+  <!-- Original geometric emblem: Hexagonal knowledge-DAG + FSRS orbit -->
+  <g transform="translate(88, 56)">
+    <!-- Outer hexagon frame -->
+    <polygon points="68,4 126,38 126,104 68,138 10,104 10,38" fill="#0F172A" fill-opacity="0.9" stroke="url(#emblemStroke)" stroke-width="2.5"/>
+    <!-- Inner subtle hexagon -->
+    <polygon points="68,18 113,44 113,98 68,124 23,98 23,44" fill="none" stroke="#1E293B" stroke-width="1.2"/>
+    <!-- FSRS orbital timing arc -->
+    <path d="M 32 48 A 42 42 0 0 1 104 48" fill="none" stroke="#FBBF24" stroke-width="2" stroke-dasharray="4 4" stroke-linecap="round"/>
+    <!-- DAG edges -->
+    <line x1="42" y1="90" x2="68" y2="50" stroke="#38BDF8" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="94" y1="90" x2="68" y2="50" stroke="#34D399" stroke-width="2.4" stroke-linecap="round"/>
+    <line x1="42" y1="90" x2="94" y2="90" stroke="#475569" stroke-width="1.8" stroke-dasharray="3 3"/>
+    <!-- DAG nodes -->
+    <circle cx="42" cy="90" r="8" fill="#0B1120" stroke="#38BDF8" stroke-width="2.8"/>
+    <circle cx="94" cy="90" r="8" fill="#0B1120" stroke="#34D399" stroke-width="2.8"/>
+    <circle cx="68" cy="50" r="9.5" fill="#0B1120" stroke="#A78BFA" stroke-width="3"/>
+    <circle cx="68" cy="50" r="3.2" fill="#FBBF24"/>
+  </g>
+
+  <!-- Title & Tagline -->
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif">
+    <text x="258" y="114" font-size="52" font-weight="800" fill="#F8FAFC" letter-spacing="-1">study-harness</text>
+    <!-- Version pill -->
+    <rect x="630" y="82" width="66" height="30" rx="15" fill="#162236" stroke="#38BDF8" stroke-opacity="0.55" stroke-width="1.2"/>
+    <text x="663" y="102" font-size="13" font-weight="700" fill="#38BDF8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">v0.1</text>
+
+    <text x="258" y="152" font-size="18" font-weight="500" fill="#E2E8F0">Local-first, deterministic adaptive university learning harness for Google Antigravity</text>
+    <text x="258" y="182" font-size="13.5" font-weight="400" fill="#94A3B8">Zero web server · Zero external DB · Objective Course KB + Immutable Student Model · Clean-room FSRS-6</text>
+  </g>
+
+  <!-- Divider line -->
+  <line x1="72" y1="216" x2="1128" y2="216" stroke="#1E293B" stroke-width="1"/>
+
+  <!-- 4 Feature Pills (each 246px wide, 24px gap: 72 + 246 + 24 + 246 + 24 + 246 + 24 + 246 = 1128) -->
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="14" font-weight="600">
+    <!-- Pill 1 -->
+    <rect x="72" y="240" width="246" height="44" rx="22" fill="#131F33" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="1.3"/>
+    <circle cx="98" cy="262" r="5" fill="#38BDF8"/>
+    <text x="204" y="267" fill="#E2E8F0" text-anchor="middle">Multimodal Ingest</text>
+
+    <!-- Pill 2 -->
+    <rect x="342" y="240" width="246" height="44" rx="22" fill="#122327" stroke="#34D399" stroke-opacity="0.45" stroke-width="1.3"/>
+    <circle cx="368" cy="262" r="5" fill="#34D399"/>
+    <text x="474" y="267" fill="#E2E8F0" text-anchor="middle">Course KB + DAG</text>
+
+    <!-- Pill 3 -->
+    <rect x="612" y="240" width="246" height="44" rx="22" fill="#1D1933" stroke="#A78BFA" stroke-opacity="0.45" stroke-width="1.3"/>
+    <circle cx="638" cy="262" r="5" fill="#A78BFA"/>
+    <text x="744" y="267" fill="#E2E8F0" text-anchor="middle">6-Dim Student Model</text>
+
+    <!-- Pill 4 -->
+    <rect x="882" y="240" width="246" height="44" rx="22" fill="#241E17" stroke="#FBBF24" stroke-opacity="0.45" stroke-width="1.3"/>
+    <circle cx="908" cy="262" r="5" fill="#FBBF24"/>
+    <text x="1014" y="267" fill="#E2E8F0" text-anchor="middle">FSRS-6 Scheduler</text>
+  </g>
+</svg>
