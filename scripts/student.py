@@ -48,6 +48,9 @@ EVIDENCE_PRIOR_K = 2.0
 CONSISTENCY_WINDOW = 5
 MISCONCEPTION_PENALTY_BASE = 0.85
 
+DEFAULT_DASHBOARD_TEMPLATE = kb.REPO_ROOT / "assets" / "dashboard.html"
+DASHBOARD_DATA_PLACEHOLDER = "__TUTOR_STUDIO_DATA__"
+
 
 def _to_utc(value: dt.datetime | str) -> dt.datetime:
     ts = schedule.parse_timestamp(value)
@@ -1105,6 +1108,285 @@ def verify_course(course_dir: Path) -> dict[str, Any]:
     }
 
 
+def _safe_embed_json(data: Any) -> str:
+    """Serialize JSON safely for embedding inside an HTML <script> block."""
+    raw = json.dumps(data, ensure_ascii=False)
+    return (
+        raw.replace("&", "\\u0026")
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+    )
+
+
+def _activity_summary(
+    folded_events: Sequence[Mapping[str, Any]],
+    today: dt.date,
+    rollover_hour: int,
+) -> dict[str, Any]:
+    """Compute 14-day logical activity counts and current consecutive-day streak."""
+    counts_by_day: dict[dt.date, int] = {}
+    for ev in folded_events:
+        ts = ev.get("timestamp")
+        if not ts:
+            continue
+        day = schedule.logical_day(ts, rollover_hour=rollover_hour)
+        counts_by_day[day] = counts_by_day.get(day, 0) + 1
+
+    days_14 = []
+    for offset in range(13, -1, -1):
+        d = today - dt.timedelta(days=offset)
+        days_14.append({"date": d.isoformat(), "count": counts_by_day.get(d, 0)})
+
+    streak = 0
+    cursor = today if counts_by_day.get(today, 0) > 0 else today - dt.timedelta(days=1)
+    while counts_by_day.get(cursor, 0) > 0:
+        streak += 1
+        cursor -= dt.timedelta(days=1)
+
+    return {
+        "days_14": days_14,
+        "streak_days": streak,
+        "studied_today": counts_by_day.get(today, 0) > 0,
+    }
+
+
+def build_dashboard_payload(
+    course_dir: Path,
+    *,
+    now: dt.datetime | str | None = None,
+) -> dict[str, Any]:
+    """Deterministically build the read-only JSON payload for the interactive Course Hub."""
+    rollover_hour = int(schedule.DEFAULTS["day_rollover_hour"])
+    now_ts = schedule.parse_timestamp(now) if now is not None else schedule.parse_timestamp(kb._now_iso())
+    today = schedule.logical_day(now_ts, rollover_hour=rollover_hour)
+
+    with kb.course_lock(course_dir, exclusive=False):
+        rules = kb.load_exam_rules(course_dir)
+        kb_data = kb.load_kb(course_dir)
+        events = kb.read_jsonl(course_dir / "student" / "assessments.jsonl")
+        state_path = course_dir / "student" / "state.json"
+        on_disk_state = kb.read_json(state_path) if state_path.exists() else None
+
+    kb_concepts = kb_data.get("concepts") or {}
+    if (
+        on_disk_state is not None
+        and now is None
+        and set((on_disk_state.get("concepts") or {}).keys()) == set(kb_concepts.keys())
+        and (on_disk_state.get("rebuilt_at") is not None or not kb_concepts)
+    ):
+        state = on_disk_state
+    else:
+        state = compute_student_state(kb_data, rules, events, now=now_ts)
+
+    rec = schedule.recommend_concepts(
+        kb_data,
+        rules,
+        state,
+        limit=max(1, len(kb_concepts)),
+        now=now_ts,
+    )
+    ranked_entries = rec["recommendations"]
+
+    props_by_concept: dict[str, list[dict[str, Any]]] = {}
+    for prop in (kb_data.get("propositions") or {}).values():
+        entry = {
+            "prop_id": prop.get("prop_id"),
+            "kind": prop.get("kind"),
+            "statement": prop.get("statement"),
+            "source_authority": prop.get("source_authority"),
+        }
+        for cid in prop.get("concept_ids") or []:
+            props_by_concept.setdefault(cid, []).append(entry)
+
+    chains_by_concept: dict[str, list[dict[str, Any]]] = {}
+    for ch in kb_data.get("chains") or []:
+        cid = ch.get("concept_id")
+        if cid:
+            chains_by_concept.setdefault(cid, []).append(
+                {
+                    "chain_id": ch.get("chain_id"),
+                    "kind": ch.get("kind"),
+                    "premises": list(ch.get("premises") or []),
+                    "conclusion": ch.get("conclusion"),
+                    "justification": ch.get("justification"),
+                }
+            )
+
+    problems_by_concept: dict[str, list[dict[str, Any]]] = {}
+    for pr in (kb_data.get("problems") or {}).values():
+        entry = {
+            "problem_id": pr.get("problem_id"),
+            "modality": pr.get("modality"),
+            "exam_date_ref": pr.get("exam_date_ref"),
+            "prompt_summary": pr.get("prompt_summary"),
+            "solution_outline": pr.get("solution_outline"),
+            "source_authority": pr.get("source_authority"),
+        }
+        for cid in pr.get("concept_ids") or []:
+            problems_by_concept.setdefault(cid, []).append(entry)
+
+    state_concepts = state.get("concepts") or {}
+    calibration_summary = {
+        "calibrated": 0,
+        "overconfident": 0,
+        "underconfident": 0,
+        "insufficient_history": 0,
+    }
+    active_misconceptions_all: list[dict[str, Any]] = []
+    due_now = 0
+    concepts_payload: list[dict[str, Any]] = []
+
+    for item in ranked_entries:
+        cid = item["concept_id"]
+        c_kb = kb_concepts[cid]
+        c_state = state_concepts.get(cid) or {}
+        cal = c_state.get("calibration") or {"label": "insufficient_history"}
+        cal_label = cal.get("label", "insufficient_history")
+        if cal_label in calibration_summary:
+            calibration_summary[cal_label] += 1
+        else:
+            calibration_summary["insufficient_history"] += 1
+
+        if item["due_status"] in {"overdue", "due"}:
+            due_now += 1
+
+        misc = c_state.get("misconceptions") or {"active": [], "resolved": []}
+        for m in misc.get("active") or []:
+            active_misconceptions_all.append(
+                {
+                    "concept_id": cid,
+                    "title": c_kb.get("title", cid),
+                    "tag": m.get("tag"),
+                    "occurrences": m.get("occurrences", 1),
+                    "clean_streak": m.get("clean_streak", 0),
+                    "last_seen": m.get("last_seen"),
+                }
+            )
+
+        concepts_payload.append(
+            {
+                "concept_id": cid,
+                "title": c_kb.get("title", cid),
+                "summary": c_kb.get("summary", ""),
+                "aliases": list(c_kb.get("aliases") or []),
+                "prerequisites": list(c_kb.get("prerequisites") or []),
+                "supported_modalities": list(c_kb.get("supported_modalities") or []),
+                "exam_relevance": item["exam_relevance"],
+                "difficulty_prior": c_kb.get("difficulty_prior", 0.5),
+                "source_authority": c_kb.get("source_authority", "professor"),
+                "review_status": c_kb.get("review_status", "unverified"),
+                "priority": _round4(item["priority"]),
+                "due_status": item["due_status"],
+                "due_date": item["due_date"],
+                "uncapped_due_date": item["uncapped_due_date"],
+                "interval_capped_reason": item["interval_capped_reason"],
+                "recommended_modality": item["recommended_modality"],
+                "projected_exam_retrievability": (
+                    _round4(item["projected_exam_retrievability"])
+                    if item["projected_exam_retrievability"] is not None
+                    else None
+                ),
+                "factors": {
+                    k: {
+                        "u": _round4(v["u"]),
+                        "w": _round4(v["w"]),
+                        "contribution": _round4(v["contribution"]),
+                    }
+                    for k, v in (item.get("factors") or {}).items()
+                },
+                "mastery": c_state.get("mastery") or {"tier": "unseen", "mastery_score": 0.0, "by_modality": {}},
+                "calibration": cal,
+                "consistency": c_state.get("consistency") or {"status": "insufficient_history"},
+                "misconceptions": misc,
+                "exam_readiness": c_state.get("exam_readiness") or {"score": 0.0},
+                "answer_quality_stats": c_state.get("answer_quality_stats") or {"total_graded": 0},
+                "fsrs": c_state.get("fsrs") or {"state": "new", "stability": 0.0, "difficulty": 0.0, "reps": 0},
+                "propositions": props_by_concept.get(cid, []),
+                "chains": chains_by_concept.get(cid, []),
+                "problems": problems_by_concept.get(cid, []),
+            }
+        )
+
+    folded = fold_assessments(events)
+    activity = _activity_summary(folded, today, rollover_hour)
+
+    return {
+        "schema_version": kb.SCHEMA_VERSION,
+        "course": {
+            "slug": rules["course_slug"],
+            "title": rules.get("course_title") or rules["course_slug"],
+            "exam_language": rules.get("exam_language", "en"),
+            "modalities_required": list(rules.get("modalities_required") or []),
+            "rigor_level": rules.get("rigor_level", ""),
+            "exam_dates": [
+                d.isoformat() if isinstance(d, (dt.date, dt.datetime)) else str(d)
+                for d in (rules.get("exam_dates") or [])
+            ],
+            "as_of": today.isoformat(),
+            "rebuilt_at": state.get("rebuilt_at"),
+            "event_count": len(events),
+            "due_now": due_now,
+            "next_exam": rec["next_exam"],
+            "days_to_exam": rec["days_to_exam"],
+            "summary": state.get("course_summary") or {},
+        },
+        "fsrs_config": {
+            "w20": float(schedule.DEFAULTS["fsrs_params"][20]),
+            "desired_retention": float(rules.get("desired_retention", schedule.DEFAULTS["desired_retention"])),
+            "exam_retrievability_floor": float(schedule.DEFAULTS["exam_retrievability_floor"]),
+            "final_buffer_days": int(schedule.DEFAULTS["final_buffer_days"]),
+        },
+        "activity": activity,
+        "calibration_summary": calibration_summary,
+        "active_misconceptions": active_misconceptions_all,
+        "concepts": concepts_payload,
+    }
+
+
+def render_dashboard_html(
+    course_dir: Path,
+    *,
+    now: dt.datetime | str | None = None,
+    template_path: Path | None = None,
+) -> tuple[str, dict[str, Any]]:
+    """Render the self-contained interactive Course Hub HTML and return (html, payload)."""
+    tpl_path = template_path or DEFAULT_DASHBOARD_TEMPLATE
+    template = tpl_path.read_text(encoding="utf-8")
+    if DASHBOARD_DATA_PLACEHOLDER not in template:
+        raise ValueError(f"Dashboard template missing placeholder {DASHBOARD_DATA_PLACEHOLDER!r}")
+    payload = build_dashboard_payload(course_dir, now=now)
+    html = template.replace(DASHBOARD_DATA_PLACEHOLDER, _safe_embed_json(payload), 1)
+    return html, payload
+
+
+def generate_dashboard(
+    course_dir: Path,
+    *,
+    out_path: Path | None = None,
+    now: dt.datetime | str | None = None,
+    template_path: Path | None = None,
+) -> dict[str, Any]:
+    """Generate the Course Hub HTML, atomically writing to out_path when provided."""
+    html, payload = render_dashboard_html(course_dir, now=now, template_path=template_path)
+    if out_path is not None:
+        resolved_out = out_path.resolve()
+        for protected in ("sources", "kb", "student"):
+            protected_dir = (course_dir / protected).resolve()
+            if resolved_out == protected_dir or resolved_out.is_relative_to(protected_dir):
+                raise ValueError(f"Refusing to write dashboard inside protected course directory: {out_path}")
+        kb.atomic_write_text(out_path, html)
+    return {
+        "ok": True,
+        "course_slug": payload["course"]["slug"],
+        "output_path": str(out_path) if out_path is not None else None,
+        "concepts": len(payload["concepts"]),
+        "due_now": payload["course"]["due_now"],
+        "html": html if out_path is None else None,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Tutor Studio Student Ledger & Knowledge Model CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -1139,6 +1421,12 @@ def main(argv: list[str] | None = None) -> int:
     ver_p.add_argument("--course", required=True, help="Course slug")
     ver_p.add_argument("--root", type=Path, default=kb.DEFAULT_COURSES_ROOT, help="Courses root directory")
 
+    dash_p = sub.add_parser("dashboard", help="Render read-only interactive Course Hub HTML")
+    dash_p.add_argument("--course", required=True, help="Course slug")
+    dash_p.add_argument("--out", type=Path, default=None, help="Optional HTML output path (atomic write)")
+    dash_p.add_argument("--now", default=None, help="Optional ISO-8601 reference timestamp")
+    dash_p.add_argument("--root", type=Path, default=kb.DEFAULT_COURSES_ROOT, help="Courses root directory")
+
     args = parser.parse_args(argv)
     try:
         course_dir = kb.resolve_course_dir(args.root, args.course)
@@ -1164,6 +1452,14 @@ def main(argv: list[str] | None = None) -> int:
             report = verify_course(course_dir)
             print(json.dumps(report, indent=2, ensure_ascii=False))
             return 0 if report["ok"] else 1
+        if args.command == "dashboard":
+            res = generate_dashboard(course_dir, out_path=args.out, now=args.now)
+            if args.out is not None:
+                res.pop("html", None)
+                print(json.dumps(res, ensure_ascii=False))
+            else:
+                sys.stdout.write(res["html"])
+            return 0
     except (ValueError, FileNotFoundError, json.JSONDecodeError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}), file=sys.stderr)
         return 1

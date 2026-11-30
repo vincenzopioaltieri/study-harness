@@ -71,11 +71,12 @@ Done when `plan --course <slug>` reports `chunk_count: 0` (or the requested `--s
    ```bash
    python3 scripts/ingest.py report --course <slug> --markdown
    ```
-2. Rebuild student state and run the full integrity audit:
+2. Rebuild student state, run the full integrity audit, and refresh the Course Hub:
    ```bash
    python3 scripts/student.py rebuild --course <slug>
    python3 scripts/student.py verify --course <slug>
+   python3 scripts/student.py dashboard --course <slug> --out <artifact_dir>/course_dashboard.html
    ```
-3. Present a concise summary to the student: committed counts (`concepts`, `propositions`, `chains`, `problems`), page-coverage status (`PASS`/`FAIL`), integrity check status, and every open item from the Anomaly Report for spot-checking.
+3. Present a concise summary to the student: committed counts (`concepts`, `propositions`, `chains`, `problems`), page-coverage status (`PASS`/`FAIL`), integrity check status, every open item from the Anomaly Report for spot-checking, and the refreshed `course_dashboard.html` artifact (`UserFacing: true`).
 
 Done when `report` confirms 100% page coverage, `verify` returns `ok: true`, and the summary is shown to the student.

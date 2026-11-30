@@ -1,0 +1,1353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tutor Studio — Course Hub</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .ts-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .ts-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
+    .ts-node { cursor: pointer; transition: opacity 150ms ease, filter 150ms ease; }
+    .ts-edge { transition: opacity 150ms ease, stroke-width 150ms ease; }
+    .ts-dim { opacity: 0.22; }
+    @keyframes tsPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.22); }
+    }
+    .ts-pulse { animation: tsPulse 2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen text-sm">
+  <div id="app" class="max-w-7xl mx-auto p-4 md:p-6 space-y-5">
+    <!-- Header Hero -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 shadow-sm">
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+        <div class="space-y-2 min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--secondary)] text-[var(--secondary-foreground)]" id="badge-slug"></span>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-medium border border-[var(--border)] text-[var(--muted-foreground)]" id="badge-rigor"></span>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-medium border border-[var(--border)] text-[var(--muted-foreground)]" id="badge-due"></span>
+          </div>
+          <h1 id="course-title" class="text-xl md:text-2xl font-bold tracking-tight truncate"></h1>
+          <p id="course-subtitle" class="text-xs text-[var(--muted-foreground)]"></p>
+        </div>
+
+        <!-- Rings & Streak -->
+        <div class="flex flex-wrap items-center gap-4 shrink-0">
+          <div class="flex items-center gap-3 bg-[var(--background)] border border-[var(--border)] rounded-xl px-3.5 py-2.5">
+            <svg id="ring-readiness" width="56" height="56" viewBox="0 0 56 56" aria-label="Course Readiness"></svg>
+            <div>
+              <div id="lbl-readiness" class="text-xs text-[var(--muted-foreground)]"></div>
+              <div id="val-readiness" class="text-lg font-bold leading-tight"></div>
+              <div id="sub-readiness" class="text-xs text-[var(--muted-foreground)]"></div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3 bg-[var(--background)] border border-[var(--border)] rounded-xl px-3.5 py-2.5">
+            <svg id="ring-exam" width="56" height="56" viewBox="0 0 56 56" aria-label="Exam Countdown"></svg>
+            <div>
+              <div id="lbl-exam" class="text-xs text-[var(--muted-foreground)]"></div>
+              <div id="val-exam" class="text-lg font-bold leading-tight"></div>
+              <div id="sub-exam" class="text-xs text-[var(--muted-foreground)]"></div>
+            </div>
+          </div>
+
+          <div class="bg-[var(--background)] border border-[var(--border)] rounded-xl px-3.5 py-2.5">
+            <div class="flex items-center justify-between gap-3 mb-1.5">
+              <span id="lbl-streak" class="text-xs text-[var(--muted-foreground)]"></span>
+              <span id="val-streak" class="text-xs font-semibold text-[var(--primary)]"></span>
+            </div>
+            <div id="activity-strip" class="flex items-end gap-1 h-7"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tier Distribution Bar -->
+      <div class="mt-4 pt-4 border-t border-[var(--border)] space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span id="lbl-tiers" class="font-medium text-[var(--muted-foreground)]"></span>
+          <div id="tier-legend" class="flex flex-wrap items-center gap-3 text-xs"></div>
+        </div>
+        <div id="tier-bar" class="h-2.5 w-full rounded-full overflow-hidden flex bg-[var(--background)] border border-[var(--border)]"></div>
+      </div>
+    </header>
+
+    <!-- Main Grid: Skill Tree + Daily Mission Board -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- Interactive Skill Tree -->
+      <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 id="hdr-skill-tree" class="text-base font-semibold"></h2>
+            <p id="sub-skill-tree" class="text-xs text-[var(--muted-foreground)]"></p>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="dag-search" type="search" class="px-2.5 py-1.5 text-xs rounded-lg bg-[var(--background)] border border-[var(--border)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] focus:outline-none focus:ring-1 focus:ring-[var(--primary)] w-40" />
+            <div class="inline-flex rounded-lg border border-[var(--border)] bg-[var(--background)] overflow-hidden text-xs">
+              <button id="btn-zoom-out" type="button" class="px-2.5 py-1 hover:bg-[var(--accent)]" title="Zoom out">−</button>
+              <button id="btn-zoom-fit" type="button" class="px-2.5 py-1 border-x border-[var(--border)] hover:bg-[var(--accent)]">Fit</button>
+              <button id="btn-zoom-in" type="button" class="px-2.5 py-1 hover:bg-[var(--accent)]" title="Zoom in">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="dag-container" class="relative w-full h-[380px] rounded-xl bg-[var(--background)] border border-[var(--border)] overflow-hidden select-none">
+          <svg id="dag-svg" class="w-full h-full cursor-grab active:cursor-grabbing"></svg>
+          <div id="dag-empty" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-[var(--muted-foreground)]"></div>
+        </div>
+      </div>
+
+      <!-- Daily Mission Board -->
+      <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 id="hdr-missions" class="text-base font-semibold"></h2>
+            <p id="sub-missions" class="text-xs text-[var(--muted-foreground)]"></p>
+          </div>
+          <span id="mission-count" class="text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]"></span>
+        </div>
+
+        <div id="mission-filters" class="flex flex-wrap gap-1.5"></div>
+
+        <div id="mission-list" class="space-y-2 max-h-[340px] overflow-y-auto ts-scroll pr-1"></div>
+      </div>
+    </section>
+
+    <!-- Concept Inspector -->
+    <section id="inspector" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 shadow-sm space-y-5">
+      <div id="inspector-empty" class="text-center py-8 text-sm text-[var(--muted-foreground)]"></div>
+      <div id="inspector-body" class="hidden space-y-5">
+        <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4 pb-4 border-b border-[var(--border)]">
+          <div class="space-y-1.5 min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="ins-tier-pill" class="px-2.5 py-0.5 rounded-full text-xs font-semibold"></span>
+              <span id="ins-id-pill" class="px-2 py-0.5 rounded-md text-xs font-mono bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]"></span>
+              <span id="ins-auth-pill" class="px-2 py-0.5 rounded-md text-xs border border-[var(--border)] text-[var(--muted-foreground)]"></span>
+              <span id="ins-rel-pill" class="px-2 py-0.5 rounded-md text-xs border border-[var(--border)] text-[var(--muted-foreground)]"></span>
+            </div>
+            <h3 id="ins-title" class="text-lg md:text-xl font-bold"></h3>
+            <p id="ins-summary" class="text-sm text-[var(--muted-foreground)] leading-relaxed"></p>
+          </div>
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+            <button id="btn-copy-prompt" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition cursor-pointer"></button>
+          </div>
+        </div>
+
+        <!-- 3-Column Deep Metrics -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Modalities + Misconceptions -->
+          <div class="lg:col-span-4 space-y-4">
+            <div class="bg-[var(--background)] border border-[var(--border)] rounded-xl p-3.5 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <h4 id="hdr-modalities" class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]"></h4>
+                <span id="ins-next-mod" class="text-xs font-semibold text-[var(--primary)]"></span>
+              </div>
+              <div id="ins-modalities" class="grid grid-cols-2 gap-2"></div>
+            </div>
+
+            <div class="bg-[var(--background)] border border-[var(--border)] rounded-xl p-3.5 space-y-2.5">
+              <h4 id="hdr-ins-misc" class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]"></h4>
+              <div id="ins-misconceptions" class="space-y-2"></div>
+            </div>
+          </div>
+
+          <!-- Interactive FSRS-6 Forgetting Curve -->
+          <div class="lg:col-span-5 bg-[var(--background)] border border-[var(--border)] rounded-xl p-3.5 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h4 id="hdr-fsrs" class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]"></h4>
+              <span id="ins-fsrs-meta" class="text-xs text-[var(--muted-foreground)]"></span>
+            </div>
+            <div id="ins-cap-banner" class="hidden text-xs px-2.5 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-300"></div>
+            <div class="relative">
+              <svg id="fsrs-svg" class="w-full h-[210px]"></svg>
+              <div id="fsrs-hover" class="hidden pointer-events-none absolute top-2 right-2 px-2.5 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs shadow-sm"></div>
+            </div>
+            <div id="fsrs-dates" class="flex flex-wrap gap-3 text-xs text-[var(--muted-foreground)]"></div>
+          </div>
+
+          <!-- 6-Factor Priority Breakdown -->
+          <div class="lg:col-span-3 bg-[var(--background)] border border-[var(--border)] rounded-xl p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h4 id="hdr-priority" class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]"></h4>
+              <span id="ins-priority-total" class="text-xs font-bold text-[var(--primary)]"></span>
+            </div>
+            <div id="ins-factors" class="space-y-2"></div>
+            <div id="ins-prereqs" class="pt-2 border-t border-[var(--border)] space-y-1.5"></div>
+          </div>
+        </div>
+
+        <!-- Anti-Spoiler Quick Study Peek -->
+        <div class="bg-[var(--background)] border border-[var(--border)] rounded-xl p-3.5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 id="hdr-peek" class="text-xs font-semibold uppercase tracking-wide text-[var(--muted-foreground)]"></h4>
+              <p id="sub-peek" class="text-xs text-[var(--muted-foreground)]"></p>
+            </div>
+            <button id="btn-toggle-peek" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] cursor-pointer"></button>
+          </div>
+          <div id="ins-peek-content" class="hidden space-y-3 pt-2 border-t border-[var(--border)]"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Diagnostics Strip: Calibration + Active Misconceptions -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 id="hdr-calibration" class="text-base font-semibold"></h2>
+          <span id="cal-total" class="text-xs text-[var(--muted-foreground)]"></span>
+        </div>
+        <div id="cal-bars" class="space-y-2"></div>
+        <p id="cal-note" class="text-xs text-[var(--muted-foreground)]"></p>
+      </div>
+
+      <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 id="hdr-bounty" class="text-base font-semibold"></h2>
+          <span id="bounty-count" class="text-xs font-medium px-2 py-0.5 rounded-full bg-[var(--secondary)] text-[var(--secondary-foreground)]"></span>
+        </div>
+        <div id="bounty-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[190px] overflow-y-auto ts-scroll pr-1"></div>
+      </div>
+    </section>
+  </div>
+
+  <script id="tutor-studio-data" type="application/json">__TUTOR_STUDIO_DATA__</script>
+  <script>
+    (function () {
+      const DATA = JSON.parse(document.getElementById("tutor-studio-data").textContent);
+      const LANG = (DATA.course && DATA.course.exam_language === "it") ? "it" : "en";
+
+      const I18N = {
+        en: {
+          readiness: "Exam Readiness",
+          examCountdown: "Next Exam",
+          noExam: "No date set",
+          daysLeft: (d) => `${d}d left`,
+          streak: "14d Activity",
+          streakDays: (n) => `${n}d streak`,
+          tiers: "Mastery Distribution",
+          dueBadge: (n) => `${n} due now`,
+          skillTree: "Interactive Skill Tree",
+          skillTreeSub: "Hover to trace prerequisites & unlocks. Click a node to inspect.",
+          searchPlaceholder: "Filter nodes...",
+          missions: "Today's Focus",
+          missionsSub: "Ranked by 6-factor FSRS-6 & exam priority.",
+          filters: { all: "All", due: "Due", misconceptions: "Misconceptions", unseen: "Unseen", bottlenecks: "Bottlenecks" },
+          emptyCourse: "No concepts indexed yet. Run the ingest-course skill to populate this course Knowledge Base.",
+          emptyFilter: "No concepts match this filter.",
+          selectConcept: "Select a concept from the Skill Tree or Today's Focus to inspect its mastery and forgetting curve.",
+          copyPrompt: "Copy study prompt",
+          copied: "Copied!",
+          studyPrompt: (title, cid, mod) => `Let's study "${title}" (${cid}) in ${mod} modality.`,
+          modalities: "Modalities",
+          nextMod: (m) => `Next: ${m}`,
+          required: "Required",
+          missing: "Untested",
+          misconceptions: "Misconception Tracker",
+          noMisc: "No active traps on this concept.",
+          cleanProgress: (s) => `${s}/2 clean passes to clear`,
+          resolvedLabel: "Resolved",
+          fsrsCurve: "FSRS-6 Forgetting Curve",
+          fsrsUnseen: "Not reviewed yet — your first graded check sets initial stability S.",
+          fsrsMeta: (s, d, r) => `S=${s.toFixed(2)}d · D=${d.toFixed(1)} · ${r} reps`,
+          capPrefix: "Exam-capped: ",
+          today: "Today",
+          due: "Due",
+          uncapped: "Uncapped",
+          examDay: "Exam",
+          priorityTitle: "Priority Breakdown",
+          prereqs: "Prerequisites",
+          unlocks: "Unlocks",
+          none: "None",
+          peekTitle: "Quick Study Peek (Anti-Spoiler)",
+          peekSub: "Hidden by default to protect active recall.",
+          revealNotes: "Reveal notes",
+          hideNotes: "Hide notes",
+          revealSol: "Reveal solution outline",
+          hideSol: "Hide solution outline",
+          propositions: "Propositions",
+          chains: "Derivation / Proof Chains",
+          problems: "Practice & Exam Problems",
+          noNotes: "No propositions, chains, or problems linked to this concept yet.",
+          calibration: "Confidence Calibration",
+          calNote: "Tracks how closely your self-rated confidence matches actual check outcomes.",
+          calLabels: {
+            calibrated: "Calibrated",
+            overconfident: "Overconfident",
+            underconfident: "Underconfident",
+            insufficient_history: "Needs more data"
+          },
+          bounty: "Active Misconceptions to Clear",
+          bountyEmpty: "All clear! No active misconceptions across this course.",
+          examRel: (v) => `Exam relevance ${Math.round(v * 100)}%`,
+          updated: (d, ev) => `Snapshot ${d} · ${ev} logged events`,
+          tierNames: { mastered: "Mastered", proficient: "Proficient", developing: "Developing", emerging: "Emerging", unseen: "Unseen" },
+          dueStatuses: { overdue: "Overdue", due: "Due today", upcoming: "Scheduled", new: "Unseen" },
+          factors: { memory: "Memory", exam: "Exam", prereq: "Prereq", difficulty: "Difficulty", inconsistency: "Volatility", weakness: "Weakness" }
+        },
+        it: {
+          readiness: "Prontezza Esame",
+          examCountdown: "Prossimo Esame",
+          noExam: "Data non impostata",
+          daysLeft: (d) => `-${d}g`,
+          streak: "Attività 14g",
+          streakDays: (n) => `streak ${n}g`,
+          tiers: "Distribuzione Padronanza",
+          dueBadge: (n) => `${n} in scadenza`,
+          skillTree: "Skill Tree Interattiva",
+          skillTreeSub: "Passa col mouse per prerequisiti e sblocchi. Clicca un nodo per ispezionarlo.",
+          searchPlaceholder: "Cerca nodo...",
+          missions: "Focus di Oggi",
+          missionsSub: "Ordinati per priorità a 6 fattori FSRS-6 ed esame.",
+          filters: { all: "Tutti", due: "Scaduti", misconceptions: "Misconception", unseen: "Da scoprire", bottlenecks: "Colli di bottiglia" },
+          emptyCourse: "Nessun concetto indicizzato. Esegui la skill ingest-course per popolare la Knowledge Base.",
+          emptyFilter: "Nessun concetto corrisponde a questo filtro.",
+          selectConcept: "Seleziona un concetto dallo Skill Tree o dal Focus di Oggi per vederne padronanza e curva di oblio.",
+          copyPrompt: "Copia prompt di studio",
+          copied: "Copiato!",
+          studyPrompt: (title, cid, mod) => `Studiamo "${title}" (${cid}) in modalità ${mod}.`,
+          modalities: "Modalità",
+          nextMod: (m) => `Prossima: ${m}`,
+          required: "Richiesta",
+          missing: "Mai testata",
+          misconceptions: "Tracker Misconception",
+          noMisc: "Nessuna trappola attiva su questo concetto.",
+          cleanProgress: (s) => `${s}/2 passaggi puliti per risolverla`,
+          resolvedLabel: "Risolte",
+          fsrsCurve: "Curva di Oblio FSRS-6",
+          fsrsUnseen: "Non ancora ripassato — la prima verifica fissa la stabilità iniziale S.",
+          fsrsMeta: (s, d, r) => `S=${s.toFixed(2)}g · D=${d.toFixed(1)} · ${r} rep`,
+          capPrefix: "Anticipato per esame: ",
+          today: "Oggi",
+          due: "Scadenza",
+          uncapped: "Non limitata",
+          examDay: "Esame",
+          priorityTitle: "Scomposizione Priorità",
+          prereqs: "Prerequisiti",
+          unlocks: "Sblocca",
+          none: "Nessuno",
+          peekTitle: "Anteprima Appunti (Anti-Spoiler)",
+          peekSub: "Nascosta di default per proteggere il richiamo attivo.",
+          revealNotes: "Mostra appunti",
+          hideNotes: "Nascondi appunti",
+          revealSol: "Mostra traccia soluzione",
+          hideSol: "Nascondi traccia",
+          propositions: "Proposizioni",
+          chains: "Catene di Derivazione / Dimostrazione",
+          problems: "Problemi ed Esami Passati",
+          noNotes: "Nessuna proposizione, catena o problema collegato a questo concetto.",
+          calibration: "Calibrazione Confidenza",
+          calNote: "Misura quanto la tua confidenza dichiarata corrisponde agli esiti reali.",
+          calLabels: {
+            calibrated: "Calibrato",
+            overconfident: "Troppo sicuro",
+            underconfident: "Troppo cauto",
+            insufficient_history: "Dati insufficienti"
+          },
+          bounty: "Misconception Attive da Azzerare",
+          bountyEmpty: "Tutto pulito! Nessuna misconception attiva nel corso.",
+          examRel: (v) => `Rilevanza esame ${Math.round(v * 100)}%`,
+          updated: (d, ev) => `Snapshot ${d} · ${ev} eventi registrati`,
+          tierNames: { mastered: "Mastered", proficient: "Proficient", developing: "Developing", emerging: "Emerging", unseen: "Unseen" },
+          dueStatuses: { overdue: "Scaduto", due: "Oggi", upcoming: "Pianificato", new: "Nuovo" },
+          factors: { memory: "Memoria", exam: "Esame", prereq: "Prerequisiti", difficulty: "Difficoltà", inconsistency: "Volatilità", weakness: "Debolezza" }
+        }
+      }[LANG];
+
+      const TIER_STYLES = {
+        mastered:   { stroke: "#10b981", fill: "rgba(16,185,129,0.16)", badge: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30", bar: "#10b981" },
+        proficient: { stroke: "#0ea5e9", fill: "rgba(14,165,233,0.15)", badge: "bg-sky-500/15 text-sky-600 dark:text-sky-300 border border-sky-500/30", bar: "#0ea5e9" },
+        developing: { stroke: "#f59e0b", fill: "rgba(245,158,11,0.15)", badge: "bg-amber-500/15 text-amber-600 dark:text-amber-300 border border-amber-500/30", bar: "#f59e0b" },
+        emerging:   { stroke: "#8b5cf6", fill: "rgba(139,92,246,0.15)", badge: "bg-violet-500/15 text-violet-600 dark:text-violet-300 border border-violet-500/30", bar: "#8b5cf6" },
+        unseen:     { stroke: "#94a3b8", fill: "rgba(148,163,184,0.10)", badge: "bg-[var(--secondary)] text-[var(--muted-foreground)] border border-[var(--border)]", bar: "#94a3b8" }
+      };
+
+      const ALL_MODALITIES = ["recall", "explanation", "derivation", "problem_solving", "application", "transfer"];
+      const concepts = DATA.concepts || [];
+      const conceptsById = Object.fromEntries(concepts.map((c) => [c.concept_id, c]));
+      const bottlenecks = new Set((DATA.course && DATA.course.summary && DATA.course.summary.top_bottlenecks) || []);
+
+      let activeFilter = "all";
+      let selectedId = concepts.length ? concepts[0].concept_id : null;
+      let peekOpen = false;
+      let searchTerm = "";
+
+      function el(tag, cls, text) {
+        const node = document.createElement(tag);
+        if (cls) node.className = cls;
+        if (text !== undefined && text !== null) node.textContent = String(text);
+        return node;
+      }
+
+      function svgEl(tag, attrs) {
+        const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+        for (const [k, v] of Object.entries(attrs || {})) {
+          node.setAttribute(k, String(v));
+        }
+        return node;
+      }
+
+      function drawRing(svgNode, pct, color, centerText) {
+        svgNode.innerHTML = "";
+        const r = 22;
+        const circ = 2 * Math.PI * r;
+        const clamped = Math.max(0, Math.min(1, pct));
+        svgNode.appendChild(svgEl("circle", { cx: 28, cy: 28, r, fill: "none", stroke: "var(--border)", "stroke-width": 5 }));
+        svgNode.appendChild(svgEl("circle", {
+          cx: 28, cy: 28, r, fill: "none", stroke: color, "stroke-width": 5,
+          "stroke-linecap": "round",
+          "stroke-dasharray": circ.toFixed(2),
+          "stroke-dashoffset": (circ * (1 - clamped)).toFixed(2),
+          transform: "rotate(-90 28 28)"
+        }));
+        const txt = svgEl("text", {
+          x: 28, y: 32, "text-anchor": "middle", fill: "var(--foreground)",
+          "font-size": "12", "font-weight": "700"
+        });
+        txt.textContent = centerText;
+        svgNode.appendChild(txt);
+      }
+
+      function renderHeader() {
+        const c = DATA.course;
+        const sum = c.summary || {};
+        document.getElementById("badge-slug").textContent = c.slug;
+        document.getElementById("badge-rigor").textContent = c.rigor_level || "standard";
+        document.getElementById("badge-due").textContent = I18N.dueBadge(c.due_now || 0);
+        document.getElementById("course-title").textContent = c.title || c.slug;
+        document.getElementById("course-subtitle").textContent = I18N.updated(c.as_of || "—", c.event_count || 0);
+
+        const readiness = Number(sum.course_exam_readiness || 0);
+        const rPct = Math.round(readiness * 100);
+        document.getElementById("lbl-readiness").textContent = I18N.readiness;
+        document.getElementById("val-readiness").textContent = `${rPct}%`;
+        document.getElementById("sub-readiness").textContent = `${sum.total_concepts || 0} concepts`;
+        drawRing(document.getElementById("ring-readiness"), readiness, "#10b981", `${rPct}%`);
+
+        document.getElementById("lbl-exam").textContent = I18N.examCountdown;
+        if (c.next_exam && c.days_to_exam !== null && c.days_to_exam !== undefined) {
+          const days = Math.max(0, Number(c.days_to_exam));
+          const urgency = Math.max(0.08, Math.min(1, 1 - days / 60));
+          const color = days <= 7 ? "#ef4444" : days <= 21 ? "#f59e0b" : "#0ea5e9";
+          document.getElementById("val-exam").textContent = I18N.daysLeft(days);
+          document.getElementById("sub-exam").textContent = c.next_exam;
+          drawRing(document.getElementById("ring-exam"), urgency, color, `${days}d`);
+        } else {
+          document.getElementById("val-exam").textContent = "—";
+          document.getElementById("sub-exam").textContent = I18N.noExam;
+          drawRing(document.getElementById("ring-exam"), 0, "#94a3b8", "—");
+        }
+
+        // 14-day activity strip
+        document.getElementById("lbl-streak").textContent = I18N.streak;
+        document.getElementById("val-streak").textContent = I18N.streakDays((DATA.activity && DATA.activity.streak_days) || 0);
+        const strip = document.getElementById("activity-strip");
+        strip.innerHTML = "";
+        const days14 = (DATA.activity && DATA.activity.days_14) || [];
+        const maxCount = Math.max(1, ...days14.map((d) => d.count));
+        days14.forEach((d) => {
+          const hPct = d.count > 0 ? Math.max(24, Math.round((d.count / maxCount) * 100)) : 14;
+          const bar = el("div", "w-2 rounded-sm transition-all");
+          bar.style.height = `${hPct}%`;
+          bar.style.background = d.count > 0 ? "var(--primary)" : "var(--border)";
+          bar.style.opacity = d.count > 0 ? String(0.45 + 0.55 * (d.count / maxCount)) : "0.55";
+          bar.title = `${d.date}: ${d.count}`;
+          strip.appendChild(bar);
+        });
+
+        // Tier distribution bar
+        document.getElementById("lbl-tiers").textContent = I18N.tiers;
+        const barWrap = document.getElementById("tier-bar");
+        const legend = document.getElementById("tier-legend");
+        barWrap.innerHTML = "";
+        legend.innerHTML = "";
+        const total = Math.max(1, Number(sum.total_concepts || 0));
+        ["mastered", "proficient", "developing", "emerging", "unseen"].forEach((tier) => {
+          const count = Number(sum[tier] || 0);
+          if (count > 0) {
+            const seg = el("div", "h-full");
+            seg.style.width = `${(count / total) * 100}%`;
+            seg.style.background = TIER_STYLES[tier].bar;
+            seg.title = `${I18N.tierNames[tier]}: ${count}`;
+            barWrap.appendChild(seg);
+          }
+          const item = el("span", "inline-flex items-center gap-1.5 text-[var(--muted-foreground)]");
+          const dot = el("span", "w-2.5 h-2.5 rounded-full inline-block");
+          dot.style.background = TIER_STYLES[tier].bar;
+          item.appendChild(dot);
+          item.appendChild(document.createTextNode(`${I18N.tierNames[tier]} ${count}`));
+          legend.appendChild(item);
+        });
+      }
+
+      // --- Skill Tree SVG Layout & Interaction ---
+      let dagState = { tx: 0, ty: 0, scale: 1, bounds: { w: 600, h: 360 }, fitted: false };
+      let dagRootGroup = null;
+
+      function computeDagLayout() {
+        const depth = {};
+        const children = Object.fromEntries(concepts.map((c) => [c.concept_id, []]));
+        concepts.forEach((c) => {
+          (c.prerequisites || []).forEach((pre) => {
+            if (children[pre]) children[pre].push(c.concept_id);
+          });
+        });
+
+        const visiting = new Set();
+        function getDepth(cid) {
+          if (depth[cid] !== undefined) return depth[cid];
+          if (visiting.has(cid)) return 0;
+          visiting.add(cid);
+          const pres = (conceptsById[cid] && conceptsById[cid].prerequisites) || [];
+          let d = 0;
+          pres.forEach((p) => {
+            if (conceptsById[p]) d = Math.max(d, getDepth(p) + 1);
+          });
+          visiting.delete(cid);
+          depth[cid] = d;
+          return d;
+        }
+        concepts.forEach((c) => getDepth(c.concept_id));
+
+        const layers = {};
+        concepts.forEach((c) => {
+          const d = depth[c.concept_id] || 0;
+          if (!layers[d]) layers[d] = [];
+          layers[d].push(c);
+        });
+        Object.values(layers).forEach((arr) => arr.sort((a, b) => (b.priority - a.priority) || a.concept_id.localeCompare(b.concept_id)));
+
+        const nodeW = 178;
+        const nodeH = 62;
+        const gapX = 56;
+        const gapY = 22;
+        const pad = 30;
+        const layerKeys = Object.keys(layers).map(Number).sort((a, b) => a - b);
+        const maxRows = Math.max(1, ...layerKeys.map((k) => layers[k].length));
+        const totalH = pad * 2 + maxRows * nodeH + Math.max(0, maxRows - 1) * gapY;
+        const totalW = pad * 2 + Math.max(1, layerKeys.length) * nodeW + Math.max(0, layerKeys.length - 1) * gapX;
+
+        const pos = {};
+        layerKeys.forEach((lk, colIdx) => {
+          const col = layers[lk];
+          const colH = col.length * nodeH + Math.max(0, col.length - 1) * gapY;
+          const startY = (totalH - colH) / 2;
+          col.forEach((c, rowIdx) => {
+            pos[c.concept_id] = {
+              x: pad + colIdx * (nodeW + gapX),
+              y: startY + rowIdx * (nodeH + gapY),
+              w: nodeW,
+              h: nodeH
+            };
+          });
+        });
+
+        const edges = [];
+        concepts.forEach((c) => {
+          (c.prerequisites || []).forEach((pre) => {
+            if (pos[pre] && pos[c.concept_id]) edges.push({ from: pre, to: c.concept_id });
+          });
+        });
+
+        return { pos, edges, children, width: totalW, height: totalH };
+      }
+
+      function applyDagTransform() {
+        if (!dagRootGroup) return;
+        dagRootGroup.setAttribute("transform", `translate(${dagState.tx.toFixed(1)}, ${dagState.ty.toFixed(1)}) scale(${dagState.scale.toFixed(3)})`);
+      }
+
+      function fitDag() {
+        const wrap = document.getElementById("dag-container");
+        const cw = Math.max(240, wrap.clientWidth);
+        const ch = Math.max(240, wrap.clientHeight);
+        const bw = Math.max(1, dagState.bounds.w);
+        const bh = Math.max(1, dagState.bounds.h);
+        const scale = Math.min(1.15, Math.min((cw - 24) / bw, (ch - 24) / bh));
+        dagState.scale = Math.max(0.35, scale);
+        dagState.tx = (cw - bw * dagState.scale) / 2;
+        dagState.ty = (ch - bh * dagState.scale) / 2;
+        applyDagTransform();
+      }
+
+      function truncateLabel(str, maxLen) {
+        return str.length > maxLen ? str.slice(0, maxLen - 1) + "…" : str;
+      }
+
+      function renderDag() {
+        document.getElementById("hdr-skill-tree").textContent = I18N.skillTree;
+        document.getElementById("sub-skill-tree").textContent = I18N.skillTreeSub;
+        document.getElementById("dag-search").placeholder = I18N.searchPlaceholder;
+
+        const svg = document.getElementById("dag-svg");
+        const emptyEl = document.getElementById("dag-empty");
+        svg.innerHTML = "";
+
+        if (!concepts.length) {
+          emptyEl.textContent = I18N.emptyCourse;
+          emptyEl.classList.remove("hidden");
+          return;
+        }
+        emptyEl.classList.add("hidden");
+
+        const layout = computeDagLayout();
+        dagState.bounds = { w: layout.width, h: layout.height };
+
+        const defs = svgEl("defs");
+        const marker = svgEl("marker", { id: "arrow", viewBox: "0 0 10 10", refX: 8, refY: 5, markerWidth: 6, markerHeight: 6, orient: "auto-start-reverse" });
+        marker.appendChild(svgEl("path", { d: "M 0 1 L 10 5 L 0 9 z", fill: "var(--muted-foreground)" }));
+        defs.appendChild(marker);
+        svg.appendChild(defs);
+
+        dagRootGroup = svgEl("g");
+        svg.appendChild(dagRootGroup);
+
+        const edgeEls = [];
+        layout.edges.forEach((e) => {
+          const a = layout.pos[e.from];
+          const b = layout.pos[e.to];
+          const x1 = a.x + a.w;
+          const y1 = a.y + a.h / 2;
+          const x2 = b.x - 2;
+          const y2 = b.y + b.h / 2;
+          const cx = (x1 + x2) / 2;
+          const path = svgEl("path", {
+            d: `M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}`,
+            fill: "none", stroke: "var(--muted-foreground)", "stroke-width": 1.6,
+            "stroke-opacity": 0.5, "marker-end": "url(#arrow)", class: "ts-edge"
+          });
+          path.dataset.from = e.from;
+          path.dataset.to = e.to;
+          dagRootGroup.appendChild(path);
+          edgeEls.push(path);
+        });
+
+        const nodeEls = {};
+        const query = searchTerm.trim().toLowerCase();
+
+        concepts.forEach((c) => {
+          const box = layout.pos[c.concept_id];
+          const tier = (c.mastery && c.mastery.tier) || "unseen";
+          const st = TIER_STYLES[tier] || TIER_STYLES.unseen;
+          const isSelected = c.concept_id === selectedId;
+          const isDue = c.due_status === "overdue" || c.due_status === "due";
+          const miscCount = ((c.misconceptions && c.misconceptions.active) || []).length;
+          const matchesQuery = !query || c.title.toLowerCase().includes(query) || c.concept_id.toLowerCase().includes(query);
+
+          const g = svgEl("g", { class: "ts-node" + (matchesQuery ? "" : " ts-dim") });
+          g.dataset.id = c.concept_id;
+
+          const rect = svgEl("rect", {
+            x: box.x, y: box.y, width: box.w, height: box.h, rx: 12,
+            fill: st.fill, stroke: isSelected ? "var(--primary)" : st.stroke,
+            "stroke-width": isSelected ? 2.6 : 1.5,
+            "stroke-dasharray": tier === "unseen" ? "5 4" : "none"
+          });
+          g.appendChild(rect);
+
+          const titleText = svgEl("text", {
+            x: box.x + 12, y: box.y + 24, fill: "var(--foreground)",
+            "font-size": "12", "font-weight": "600"
+          });
+          titleText.textContent = truncateLabel(c.title, 21);
+          g.appendChild(titleText);
+
+          const mPct = Math.round(((c.mastery && c.mastery.mastery_score) || 0) * 100);
+          const subText = svgEl("text", {
+            x: box.x + 12, y: box.y + 42, fill: "var(--muted-foreground)",
+            "font-size": "12"
+          });
+          subText.textContent = `${I18N.tierNames[tier]} · ${mPct}%`;
+          g.appendChild(subText);
+
+          // Mini mastery progress bar inside node
+          g.appendChild(svgEl("rect", {
+            x: box.x + 12, y: box.y + box.h - 9, width: box.w - 24, height: 3.5, rx: 2,
+            fill: "var(--border)"
+          }));
+          if (mPct > 0) {
+            g.appendChild(svgEl("rect", {
+              x: box.x + 12, y: box.y + box.h - 9, width: Math.max(4, ((box.w - 24) * mPct) / 100), height: 3.5, rx: 2,
+              fill: st.bar
+            }));
+          }
+
+          if (isDue) {
+            g.appendChild(svgEl("circle", {
+              cx: box.x + box.w - 12, cy: box.y + 12, r: 5,
+              fill: c.due_status === "overdue" ? "#ef4444" : "#f59e0b",
+              class: "ts-pulse"
+            }));
+          }
+
+          if (miscCount > 0) {
+            const bx = box.x + box.w - (isDue ? 32 : 16);
+            g.appendChild(svgEl("circle", { cx: bx, cy: box.y + 12, r: 8, fill: "#ef4444" }));
+            const bt = svgEl("text", {
+              x: bx, y: box.y + 16, "text-anchor": "middle", fill: "#ffffff",
+              "font-size": "12", "font-weight": "700"
+            });
+            bt.textContent = "!";
+            g.appendChild(bt);
+          }
+
+          g.addEventListener("mouseenter", () => {
+            const related = new Set([c.concept_id]);
+            const stackUp = [...(c.prerequisites || [])];
+            while (stackUp.length) {
+              const cur = stackUp.pop();
+              if (!related.has(cur) && conceptsById[cur]) {
+                related.add(cur);
+                (conceptsById[cur].prerequisites || []).forEach((p) => stackUp.push(p));
+              }
+            }
+            const stackDown = [...(layout.children[c.concept_id] || [])];
+            while (stackDown.length) {
+              const cur = stackDown.pop();
+              if (!related.has(cur)) {
+                related.add(cur);
+                (layout.children[cur] || []).forEach((ch) => stackDown.push(ch));
+              }
+            }
+            Object.entries(nodeEls).forEach(([id, node]) => node.classList.toggle("ts-dim", !related.has(id)));
+            edgeEls.forEach((edge) => {
+              const active = related.has(edge.dataset.from) && related.has(edge.dataset.to);
+              edge.classList.toggle("ts-dim", !active);
+              edge.setAttribute("stroke-width", active ? "2.4" : "1.6");
+            });
+          });
+
+          g.addEventListener("mouseleave", () => {
+            Object.entries(nodeEls).forEach(([id, node]) => {
+              const cc = conceptsById[id];
+              const ok = !query || cc.title.toLowerCase().includes(query) || cc.concept_id.toLowerCase().includes(query);
+              node.classList.toggle("ts-dim", !ok);
+            });
+            edgeEls.forEach((edge) => {
+              edge.classList.remove("ts-dim");
+              edge.setAttribute("stroke-width", "1.6");
+            });
+          });
+
+          g.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            selectConcept(c.concept_id);
+          });
+
+          dagRootGroup.appendChild(g);
+          nodeEls[c.concept_id] = g;
+        });
+
+        if (!dagState.fitted) {
+          fitDag();
+          dagState.fitted = true;
+        } else {
+          applyDagTransform();
+        }
+      }
+
+      // Pan & zoom controls
+      (function wireDagPanZoom() {
+        const svg = document.getElementById("dag-svg");
+        let dragging = false;
+        let lastX = 0, lastY = 0;
+        svg.addEventListener("mousedown", (e) => {
+          if (e.target.closest(".ts-node")) return;
+          dragging = true;
+          lastX = e.clientX;
+          lastY = e.clientY;
+        });
+        window.addEventListener("mousemove", (e) => {
+          if (!dragging) return;
+          dagState.tx += e.clientX - lastX;
+          dagState.ty += e.clientY - lastY;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          applyDagTransform();
+        });
+        window.addEventListener("mouseup", () => { dragging = false; });
+        svg.addEventListener("wheel", (e) => {
+          e.preventDefault();
+          const factor = e.deltaY < 0 ? 1.12 : 0.89;
+          dagState.scale = Math.max(0.3, Math.min(2.2, dagState.scale * factor));
+          applyDagTransform();
+        }, { passive: false });
+        document.getElementById("btn-zoom-in").addEventListener("click", () => {
+          dagState.scale = Math.min(2.2, dagState.scale * 1.18);
+          applyDagTransform();
+        });
+        document.getElementById("btn-zoom-out").addEventListener("click", () => {
+          dagState.scale = Math.max(0.3, dagState.scale * 0.84);
+          applyDagTransform();
+        });
+        document.getElementById("btn-zoom-fit").addEventListener("click", fitDag);
+        document.getElementById("dag-search").addEventListener("input", (e) => {
+          searchTerm = e.target.value || "";
+          renderDag();
+        });
+      })();
+
+      // --- Daily Mission Board ---
+      function filterConcepts(list) {
+        if (activeFilter === "due") return list.filter((c) => c.due_status === "overdue" || c.due_status === "due");
+        if (activeFilter === "misconceptions") return list.filter((c) => ((c.misconceptions && c.misconceptions.active) || []).length > 0);
+        if (activeFilter === "unseen") return list.filter((c) => (c.mastery && c.mastery.tier) === "unseen");
+        if (activeFilter === "bottlenecks") return list.filter((c) => bottlenecks.has(c.concept_id));
+        return list;
+      }
+
+      function renderMissions() {
+        document.getElementById("hdr-missions").textContent = I18N.missions;
+        document.getElementById("sub-missions").textContent = I18N.missionsSub;
+
+        const filterWrap = document.getElementById("mission-filters");
+        filterWrap.innerHTML = "";
+        Object.entries(I18N.filters).forEach(([key, label]) => {
+          const active = key === activeFilter;
+          const btn = el(
+            "button",
+            `px-2.5 py-1 rounded-lg text-xs font-medium transition cursor-pointer ${
+              active
+                ? "bg-[var(--primary)] text-[var(--primary-foreground)]"
+                : "bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+            }`,
+            label
+          );
+          btn.type = "button";
+          btn.addEventListener("click", () => {
+            activeFilter = key;
+            renderMissions();
+          });
+          filterWrap.appendChild(btn);
+        });
+
+        const filtered = filterConcepts(concepts);
+        document.getElementById("mission-count").textContent = `${filtered.length}/${concepts.length}`;
+        const listEl = document.getElementById("mission-list");
+        listEl.innerHTML = "";
+
+        if (!filtered.length) {
+          listEl.appendChild(el("div", "p-6 text-center text-xs text-[var(--muted-foreground)] border border-dashed border-[var(--border)] rounded-xl", concepts.length ? I18N.emptyFilter : I18N.emptyCourse));
+          return;
+        }
+
+        filtered.forEach((c, idx) => {
+          const tier = (c.mastery && c.mastery.tier) || "unseen";
+          const st = TIER_STYLES[tier] || TIER_STYLES.unseen;
+          const mPct = Math.round(((c.mastery && c.mastery.mastery_score) || 0) * 100);
+          const miscCount = ((c.misconceptions && c.misconceptions.active) || []).length;
+          const isSelected = c.concept_id === selectedId;
+
+          const card = el(
+            "button",
+            `w-full text-left p-3 rounded-xl border transition cursor-pointer space-y-2 ${
+              isSelected
+                ? "bg-[var(--accent)] border-[var(--primary)]"
+                : "bg-[var(--background)] border-[var(--border)] hover:border-[var(--primary)]"
+            }`
+          );
+          card.type = "button";
+          card.addEventListener("click", () => selectConcept(c.concept_id));
+
+          const topRow = el("div", "flex items-start justify-between gap-2");
+          const left = el("div", "flex items-center gap-2 min-w-0");
+          left.appendChild(el("span", "text-xs font-bold text-[var(--muted-foreground)] shrink-0", `#${idx + 1}`));
+          left.appendChild(el("span", "text-sm font-semibold truncate", c.title));
+          topRow.appendChild(left);
+
+          const dueColor =
+            c.due_status === "overdue" ? "bg-red-500/15 text-red-600 dark:text-red-300" :
+            c.due_status === "due" ? "bg-amber-500/15 text-amber-600 dark:text-amber-300" :
+            "bg-[var(--secondary)] text-[var(--muted-foreground)]";
+          topRow.appendChild(el("span", `px-2 py-0.5 rounded-full text-xs font-medium shrink-0 ${dueColor}`, I18N.dueStatuses[c.due_status] || c.due_status));
+          card.appendChild(topRow);
+
+          const metaRow = el("div", "flex flex-wrap items-center gap-1.5 text-xs");
+          metaRow.appendChild(el("span", "px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] font-medium", c.recommended_modality));
+          metaRow.appendChild(el("span", `px-2 py-0.5 rounded-md ${st.badge}`, `${I18N.tierNames[tier]} ${mPct}%`));
+          if (miscCount > 0) {
+            metaRow.appendChild(el("span", "px-2 py-0.5 rounded-md bg-red-500/15 text-red-600 dark:text-red-300 font-medium", `! ${miscCount}`));
+          }
+          if (c.interval_capped_reason) {
+            metaRow.appendChild(el("span", "px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-300", "Exam cap"));
+          }
+          card.appendChild(metaRow);
+
+          listEl.appendChild(card);
+        });
+      }
+
+      // --- FSRS-6 Forgetting Curve SVG ---
+      function renderFsrsCurve(c) {
+        const svg = document.getElementById("fsrs-svg");
+        const hoverBox = document.getElementById("fsrs-hover");
+        const datesEl = document.getElementById("fsrs-dates");
+        const capBanner = document.getElementById("ins-cap-banner");
+        const metaEl = document.getElementById("ins-fsrs-meta");
+        svg.innerHTML = "";
+        datesEl.innerHTML = "";
+        hoverBox.classList.add("hidden");
+
+        const fsrs = c.fsrs || {};
+        const cfg = DATA.fsrs_config || { w20: 0.1542, desired_retention: 0.9, exam_retrievability_floor: 0.92 };
+        const S = Number(fsrs.stability || 0);
+        const D = Number(fsrs.difficulty || 0);
+        const reps = Number(fsrs.reps || 0);
+
+        if (c.interval_capped_reason) {
+          capBanner.textContent = I18N.capPrefix + c.interval_capped_reason;
+          capBanner.classList.remove("hidden");
+        } else {
+          capBanner.classList.add("hidden");
+        }
+
+        if (S <= 0 || reps <= 0) {
+          svg.setAttribute("viewBox", "0 0 440 200");
+          metaEl.textContent = "Unscheduled";
+          const txt = svgEl("text", { x: "220", y: "104", "text-anchor": "middle", fill: "var(--muted-foreground)", "font-size": "12" });
+          txt.textContent = I18N.fsrsUnseen;
+          svg.appendChild(txt);
+          return;
+        }
+
+        metaEl.textContent = I18N.fsrsMeta(S, D, reps);
+
+        const asOf = new Date((DATA.course.as_of || new Date().toISOString().slice(0, 10)) + "T00:00:00Z");
+        const lastDay = fsrs.last_logical_day ? new Date(fsrs.last_logical_day + "T00:00:00Z") : asOf;
+        const dayDiff = (a, b) => Math.round((a - b) / 86400000);
+        const elapsedToday = Math.max(0, dayDiff(asOf, lastDay));
+        const dueOffset = fsrs.due_date ? dayDiff(new Date(fsrs.due_date.slice(0, 10) + "T00:00:00Z"), asOf) : null;
+        const uncappedOffset = fsrs.uncapped_due_date ? dayDiff(new Date(fsrs.uncapped_due_date.slice(0, 10) + "T00:00:00Z"), asOf) : null;
+        const examOffset = (DATA.course.days_to_exam !== null && DATA.course.days_to_exam !== undefined) ? Number(DATA.course.days_to_exam) : null;
+
+        const maxHorizon = Math.max(
+          14,
+          dueOffset !== null ? dueOffset + 4 : 0,
+          uncappedOffset !== null ? uncappedOffset + 4 : 0,
+          examOffset !== null ? Math.min(examOffset + 4, 90) : 0
+        );
+
+        const w20 = Number(cfg.w20 || 0.1542);
+        const factor = Math.pow(0.9, -1 / w20) - 1;
+        const retriev = (daysFromToday) => {
+          const t = Math.max(0, elapsedToday + daysFromToday);
+          return Math.pow(1 + factor * (t / S), -w20);
+        };
+
+        const W = 440, H = 200;
+        const padL = 38, padR = 16, padT = 16, padB = 28;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+        svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+
+        const xAt = (d) => padL + (Math.max(0, Math.min(maxHorizon, d)) / maxHorizon) * plotW;
+        const yAt = (r) => padT + (1 - Math.max(0, Math.min(1, r))) * plotH;
+
+        // Horizontal grid & labels
+        [1.0, 0.9, 0.75, 0.5].forEach((lvl) => {
+          const y = yAt(lvl);
+          svg.appendChild(svgEl("line", { x1: padL, y1: y, x2: W - padR, y2: y, stroke: "var(--border)", "stroke-width": 1 }));
+          const t = svgEl("text", { x: padL - 6, y: y + 4, "text-anchor": "end", fill: "var(--muted-foreground)", "font-size": "12" });
+          t.textContent = `${Math.round(lvl * 100)}%`;
+          svg.appendChild(t);
+        });
+
+        // Target retention dashed line
+        const yTarget = yAt(cfg.desired_retention || 0.9);
+        svg.appendChild(svgEl("line", { x1: padL, y1: yTarget, x2: W - padR, y2: yTarget, stroke: "#0ea5e9", "stroke-width": 1.2, "stroke-dasharray": "4 4" }));
+
+        // Exam floor dashed line
+        if (examOffset !== null) {
+          const yFloor = yAt(cfg.exam_retrievability_floor || 0.92);
+          svg.appendChild(svgEl("line", { x1: padL, y1: yFloor, x2: W - padR, y2: yFloor, stroke: "#f59e0b", "stroke-width": 1.2, "stroke-dasharray": "3 3" }));
+        }
+
+        // Curve path + area
+        const samples = 60;
+        let lineD = "";
+        for (let i = 0; i <= samples; i++) {
+          const d = (i / samples) * maxHorizon;
+          const x = xAt(d);
+          const y = yAt(retriev(d));
+          lineD += (i === 0 ? `M ${x.toFixed(1)} ${y.toFixed(1)}` : ` L ${x.toFixed(1)} ${y.toFixed(1)}`);
+        }
+        const areaD = `${lineD} L ${xAt(maxHorizon).toFixed(1)} ${yAt(0).toFixed(1)} L ${xAt(0).toFixed(1)} ${yAt(0).toFixed(1)} Z`;
+        svg.appendChild(svgEl("path", { d: areaD, fill: "var(--primary)", "fill-opacity": 0.12 }));
+        svg.appendChild(svgEl("path", { d: lineD, fill: "none", stroke: "var(--primary)", "stroke-width": 2.4 }));
+
+        function drawMarker(dayVal, color, label) {
+          if (dayVal === null || dayVal < 0 || dayVal > maxHorizon) return;
+          const x = xAt(dayVal);
+          const y = yAt(retriev(dayVal));
+          svg.appendChild(svgEl("line", { x1: x, y1: padT, x2: x, y2: H - padB, stroke: color, "stroke-width": 1.3, "stroke-dasharray": "4 3" }));
+          svg.appendChild(svgEl("circle", { cx: x, cy: y, r: 4, fill: color }));
+          const lt = svgEl("text", { x: Math.min(W - padR - 24, Math.max(padL + 18, x)), y: H - 8, "text-anchor": "middle", fill: color, "font-size": "12", "font-weight": "600" });
+          lt.textContent = label;
+          svg.appendChild(lt);
+        }
+
+        drawMarker(0, "var(--muted-foreground)", I18N.today);
+        drawMarker(dueOffset, "#10b981", I18N.due);
+        if (uncappedOffset !== null && uncappedOffset !== dueOffset) {
+          drawMarker(uncappedOffset, "#94a3b8", I18N.uncapped);
+        }
+        if (examOffset !== null && examOffset <= maxHorizon) {
+          drawMarker(examOffset, "#ef4444", I18N.examDay);
+        }
+
+        // Interactive hover overlay
+        const hoverLine = svgEl("line", { x1: padL, y1: padT, x2: padL, y2: H - padB, stroke: "var(--foreground)", "stroke-width": 1, opacity: 0 });
+        const hoverDot = svgEl("circle", { cx: padL, cy: padT, r: 4.5, fill: "var(--primary)", opacity: 0 });
+        svg.appendChild(hoverLine);
+        svg.appendChild(hoverDot);
+
+        const overlay = svgEl("rect", { x: padL, y: padT, width: plotW, height: plotH, fill: "transparent" });
+        overlay.addEventListener("mousemove", (ev) => {
+          const rect = svg.getBoundingClientRect();
+          const relX = ((ev.clientX - rect.left) / rect.width) * W;
+          const day = Math.max(0, Math.min(maxHorizon, ((relX - padL) / plotW) * maxHorizon));
+          const rVal = retriev(day);
+          const cx = xAt(day);
+          const cy = yAt(rVal);
+          hoverLine.setAttribute("x1", cx);
+          hoverLine.setAttribute("x2", cx);
+          hoverLine.setAttribute("opacity", "0.45");
+          hoverDot.setAttribute("cx", cx);
+          hoverDot.setAttribute("cy", cy);
+          hoverDot.setAttribute("opacity", "1");
+          hoverBox.textContent = `+${Math.round(day)}d · R = ${(rVal * 100).toFixed(1)}%`;
+          hoverBox.classList.remove("hidden");
+        });
+        overlay.addEventListener("mouseleave", () => {
+          hoverLine.setAttribute("opacity", "0");
+          hoverDot.setAttribute("opacity", "0");
+          hoverBox.classList.add("hidden");
+        });
+        svg.appendChild(overlay);
+
+        if (fsrs.due_date) datesEl.appendChild(el("span", "", `${I18N.due}: ${fsrs.due_date.slice(0, 10)}`));
+        if (fsrs.uncapped_due_date && fsrs.uncapped_due_date !== fsrs.due_date) {
+          datesEl.appendChild(el("span", "", `${I18N.uncapped}: ${fsrs.uncapped_due_date.slice(0, 10)}`));
+        }
+        if (c.projected_exam_retrievability !== null && c.projected_exam_retrievability !== undefined) {
+          datesEl.appendChild(el("span", "", `R(exam): ${(c.projected_exam_retrievability * 100).toFixed(1)}%`));
+        }
+      }
+
+      // --- Concept Inspector ---
+      function renderInspector() {
+        const emptyEl = document.getElementById("inspector-empty");
+        const bodyEl = document.getElementById("inspector-body");
+        const c = selectedId ? conceptsById[selectedId] : null;
+        if (!c) {
+          emptyEl.textContent = concepts.length ? I18N.selectConcept : I18N.emptyCourse;
+          emptyEl.classList.remove("hidden");
+          bodyEl.classList.add("hidden");
+          return;
+        }
+        emptyEl.classList.add("hidden");
+        bodyEl.classList.remove("hidden");
+
+        const tier = (c.mastery && c.mastery.tier) || "unseen";
+        const st = TIER_STYLES[tier] || TIER_STYLES.unseen;
+        const mPct = Math.round(((c.mastery && c.mastery.mastery_score) || 0) * 100);
+
+        const tierPill = document.getElementById("ins-tier-pill");
+        tierPill.className = `px-2.5 py-0.5 rounded-full text-xs font-semibold ${st.badge}`;
+        tierPill.textContent = `${I18N.tierNames[tier]} · ${mPct}%`;
+
+        document.getElementById("ins-id-pill").textContent = c.concept_id;
+        document.getElementById("ins-auth-pill").textContent = c.source_authority || "professor";
+        document.getElementById("ins-rel-pill").textContent = I18N.examRel(c.exam_relevance || 0);
+        document.getElementById("ins-title").textContent = c.title;
+        document.getElementById("ins-summary").textContent = c.summary || "";
+
+        // Copy study prompt button
+        const copyBtn = document.getElementById("btn-copy-prompt");
+        copyBtn.textContent = I18N.copyPrompt;
+        copyBtn.onclick = () => {
+          const text = I18N.studyPrompt(c.title, c.concept_id, c.recommended_modality || "recall");
+          const done = () => {
+            copyBtn.textContent = I18N.copied;
+            setTimeout(() => { copyBtn.textContent = I18N.copyPrompt; }, 1600);
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+          } else {
+            fallbackCopy(text, done);
+          }
+        };
+
+        // Modalities
+        document.getElementById("hdr-modalities").textContent = I18N.modalities;
+        document.getElementById("ins-next-mod").textContent = I18N.nextMod(c.recommended_modality || "—");
+        const modGrid = document.getElementById("ins-modalities");
+        modGrid.innerHTML = "";
+        const requiredMods = new Set((DATA.course && DATA.course.modalities_required) || []);
+        const supportedMods = new Set(c.supported_modalities || []);
+        const byMod = (c.mastery && c.mastery.by_modality) || {};
+
+        ALL_MODALITIES.forEach((mod) => {
+          const isReq = requiredMods.has(mod) && supportedMods.has(mod);
+          const isRec = c.recommended_modality === mod;
+          const stats = byMod[mod];
+          const card = el(
+            "div",
+            `p-2 rounded-lg border text-xs space-y-0.5 ${
+              isRec ? "border-[var(--primary)] bg-[var(--accent)]" :
+              isReq && !stats ? "border-amber-500/40 bg-amber-500/5" :
+              "border-[var(--border)] bg-[var(--card)]"
+            }`
+          );
+          const top = el("div", "flex items-center justify-between gap-1");
+          top.appendChild(el("span", "font-medium truncate", mod.replace("_", " ")));
+          if (stats) {
+            top.appendChild(el("span", "font-semibold text-emerald-600 dark:text-emerald-400", `${Math.round(stats.score * 100)}%`));
+          } else if (isReq) {
+            top.appendChild(el("span", "text-amber-600 dark:text-amber-300", I18N.missing));
+          } else {
+            top.appendChild(el("span", "text-[var(--muted-foreground)]", "—"));
+          }
+          card.appendChild(top);
+          if (isReq) {
+            card.appendChild(el("div", "text-xs text-[var(--muted-foreground)]", stats ? `${stats.count}× · ${I18N.required}` : I18N.required));
+          }
+          modGrid.appendChild(card);
+        });
+
+        // Misconceptions
+        document.getElementById("hdr-ins-misc").textContent = I18N.misconceptions;
+        const miscWrap = document.getElementById("ins-misconceptions");
+        miscWrap.innerHTML = "";
+        const activeMisc = (c.misconceptions && c.misconceptions.active) || [];
+        const resolvedMisc = (c.misconceptions && c.misconceptions.resolved) || [];
+        if (!activeMisc.length && !resolvedMisc.length) {
+          miscWrap.appendChild(el("p", "text-xs text-[var(--muted-foreground)]", I18N.noMisc));
+        } else {
+          activeMisc.forEach((m) => {
+            const box = el("div", "p-2.5 rounded-lg border border-red-500/35 bg-red-500/10 space-y-1.5");
+            const top = el("div", "flex items-center justify-between gap-2 text-xs");
+            top.appendChild(el("span", "font-semibold text-red-600 dark:text-red-300 break-all", m.tag));
+            top.appendChild(el("span", "text-[var(--muted-foreground)] shrink-0", `${m.occurrences}×`));
+            box.appendChild(top);
+            const pips = el("div", "flex items-center gap-2 text-xs text-[var(--muted-foreground)]");
+            const streak = Number(m.clean_streak || 0);
+            for (let i = 0; i < 2; i++) {
+              pips.appendChild(el("span", `w-3 h-3 rounded-full border ${i < streak ? "bg-emerald-500 border-emerald-500" : "border-[var(--border)] bg-[var(--card)]"}`));
+            }
+            pips.appendChild(el("span", "", I18N.cleanProgress(streak)));
+            box.appendChild(pips);
+            miscWrap.appendChild(box);
+          });
+          if (resolvedMisc.length) {
+            const resBox = el("div", "pt-1 space-y-1");
+            resBox.appendChild(el("div", "text-xs font-medium text-[var(--muted-foreground)]", `${I18N.resolvedLabel} (${resolvedMisc.length})`));
+            resolvedMisc.forEach((m) => {
+              resBox.appendChild(el("div", "text-xs text-emerald-600 dark:text-emerald-400 line-through break-all", m.tag));
+            });
+            miscWrap.appendChild(resBox);
+          }
+        }
+
+        // FSRS Curve
+        document.getElementById("hdr-fsrs").textContent = I18N.fsrsCurve;
+        renderFsrsCurve(c);
+
+        // Priority Factors
+        document.getElementById("hdr-priority").textContent = I18N.priorityTitle;
+        document.getElementById("ins-priority-total").textContent = Number(c.priority || 0).toFixed(3);
+        const fWrap = document.getElementById("ins-factors");
+        fWrap.innerHTML = "";
+        const factors = c.factors || {};
+        ["memory", "exam", "prereq", "difficulty", "inconsistency", "weakness"].forEach((k) => {
+          const item = factors[k] || { u: 0, w: 0, contribution: 0 };
+          const row = el("div", "space-y-1");
+          const hdr = el("div", "flex items-center justify-between text-xs");
+          hdr.appendChild(el("span", "text-[var(--muted-foreground)]", I18N.factors[k] || k));
+          hdr.appendChild(el("span", "font-mono", `${(item.contribution || 0).toFixed(3)}`));
+          row.appendChild(hdr);
+          const track = el("div", "h-1.5 rounded-full bg-[var(--card)] border border-[var(--border)] overflow-hidden");
+          const fill = el("div", "h-full rounded-full bg-[var(--primary)]");
+          fill.style.width = `${Math.round(Math.max(0, Math.min(1, item.u || 0)) * 100)}%`;
+          track.appendChild(fill);
+          row.appendChild(track);
+          fWrap.appendChild(row);
+        });
+
+        // Prerequisites & Unlocks links
+        const preWrap = document.getElementById("ins-prereqs");
+        preWrap.innerHTML = "";
+        const unlocks = concepts.filter((other) => (other.prerequisites || []).includes(c.concept_id));
+        function addLinkRow(label, ids) {
+          const row = el("div", "text-xs space-y-1");
+          row.appendChild(el("div", "text-[var(--muted-foreground)] font-medium", label));
+          if (!ids.length) {
+            row.appendChild(el("span", "text-[var(--muted-foreground)]", I18N.none));
+          } else {
+            const pills = el("div", "flex flex-wrap gap-1");
+            ids.forEach((id) => {
+              const target = conceptsById[id];
+              const btn = el("button", "px-2 py-0.5 rounded-md bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] text-xs cursor-pointer", target ? target.title : id);
+              btn.type = "button";
+              btn.addEventListener("click", () => selectConcept(id));
+              pills.appendChild(btn);
+            });
+            row.appendChild(pills);
+          }
+          preWrap.appendChild(row);
+        }
+        addLinkRow(I18N.prereqs, c.prerequisites || []);
+        addLinkRow(I18N.unlocks, unlocks.map((u) => u.concept_id));
+
+        // Anti-spoiler Quick Study Peek
+        document.getElementById("hdr-peek").textContent = I18N.peekTitle;
+        document.getElementById("sub-peek").textContent = I18N.peekSub;
+        const peekBtn = document.getElementById("btn-toggle-peek");
+        const peekBox = document.getElementById("ins-peek-content");
+        peekOpen = false;
+        peekBox.classList.add("hidden");
+        peekBtn.textContent = I18N.revealNotes;
+        peekBtn.onclick = () => {
+          peekOpen = !peekOpen;
+          peekBox.classList.toggle("hidden", !peekOpen);
+          peekBtn.textContent = peekOpen ? I18N.hideNotes : I18N.revealNotes;
+        };
+
+        peekBox.innerHTML = "";
+        const props = c.propositions || [];
+        const chains = c.chains || [];
+        const probs = c.problems || [];
+        if (!props.length && !chains.length && !probs.length) {
+          peekBox.appendChild(el("p", "text-xs text-[var(--muted-foreground)]", I18N.noNotes));
+        } else {
+          if (props.length) {
+            const sec = el("div", "space-y-1.5");
+            sec.appendChild(el("div", "text-xs font-semibold text-[var(--muted-foreground)]", `${I18N.propositions} (${props.length})`));
+            props.forEach((p) => {
+              const card = el("div", "p-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs space-y-1");
+              card.appendChild(el("span", "inline-block px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)] font-medium mr-1.5", p.kind));
+              card.appendChild(document.createTextNode(p.statement));
+              sec.appendChild(card);
+            });
+            peekBox.appendChild(sec);
+          }
+          if (chains.length) {
+            const sec = el("div", "space-y-1.5");
+            sec.appendChild(el("div", "text-xs font-semibold text-[var(--muted-foreground)]", `${I18N.chains} (${chains.length})`));
+            chains.forEach((ch) => {
+              const card = el("div", "p-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs space-y-1");
+              card.appendChild(el("div", "font-medium", `${ch.kind}: ${(ch.premises || []).join(" + ")} → ${ch.conclusion}`));
+              if (ch.justification) card.appendChild(el("div", "text-[var(--muted-foreground)]", ch.justification));
+              sec.appendChild(card);
+            });
+            peekBox.appendChild(sec);
+          }
+          if (probs.length) {
+            const sec = el("div", "space-y-1.5");
+            sec.appendChild(el("div", "text-xs font-semibold text-[var(--muted-foreground)]", `${I18N.problems} (${probs.length})`));
+            probs.forEach((pr) => {
+              const card = el("div", "p-2.5 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs space-y-1.5");
+              card.appendChild(el("div", "font-medium", pr.prompt_summary));
+              if (pr.solution_outline) {
+                const sol = el("div", "hidden p-2 rounded bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]", pr.solution_outline);
+                const sbtn = el("button", "text-xs font-medium text-[var(--primary)] hover:underline cursor-pointer", I18N.revealSol);
+                sbtn.type = "button";
+                sbtn.addEventListener("click", () => {
+                  const show = sol.classList.toggle("hidden");
+                  sbtn.textContent = show ? I18N.revealSol : I18N.hideSol;
+                });
+                card.appendChild(sbtn);
+                card.appendChild(sol);
+              }
+              sec.appendChild(card);
+            });
+            peekBox.appendChild(sec);
+          }
+        }
+      }
+
+      function fallbackCopy(text, cb) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); } catch (_) {}
+        document.body.removeChild(ta);
+        cb();
+      }
+
+      // --- Calibration & Misconception Bounty Strip ---
+      function renderBottomStrip() {
+        document.getElementById("hdr-calibration").textContent = I18N.calibration;
+        document.getElementById("cal-note").textContent = I18N.calNote;
+        const cal = DATA.calibration_summary || {};
+        const total = Math.max(1, concepts.length);
+        document.getElementById("cal-total").textContent = `${concepts.length}`;
+        const calWrap = document.getElementById("cal-bars");
+        calWrap.innerHTML = "";
+        [
+          ["calibrated", "#10b981"],
+          ["overconfident", "#ef4444"],
+          ["underconfident", "#f59e0b"],
+          ["insufficient_history", "#94a3b8"]
+        ].forEach(([key, color]) => {
+          const count = Number(cal[key] || 0);
+          const row = el("div", "space-y-1");
+          const hdr = el("div", "flex justify-between text-xs");
+          hdr.appendChild(el("span", "text-[var(--muted-foreground)]", I18N.calLabels[key]));
+          hdr.appendChild(el("span", "font-semibold", `${count}`));
+          row.appendChild(hdr);
+          const track = el("div", "h-2 rounded-full bg-[var(--background)] border border-[var(--border)] overflow-hidden");
+          const fill = el("div", "h-full rounded-full");
+          fill.style.width = `${(count / total) * 100}%`;
+          fill.style.background = color;
+          track.appendChild(fill);
+          row.appendChild(track);
+          calWrap.appendChild(row);
+        });
+
+        document.getElementById("hdr-bounty").textContent = I18N.bounty;
+        const bounties = DATA.active_misconceptions || [];
+        document.getElementById("bounty-count").textContent = String(bounties.length);
+        const bWrap = document.getElementById("bounty-list");
+        bWrap.innerHTML = "";
+        if (!bounties.length) {
+          bWrap.appendChild(el("div", "sm:col-span-2 p-5 text-center text-xs text-[var(--muted-foreground)] border border-dashed border-[var(--border)] rounded-xl", I18N.bountyEmpty));
+          return;
+        }
+        bounties.forEach((b) => {
+          const btn = el("button", "text-left p-2.5 rounded-xl bg-[var(--background)] border border-red-500/30 hover:border-red-500 transition cursor-pointer space-y-1");
+          btn.type = "button";
+          btn.addEventListener("click", () => {
+            selectConcept(b.concept_id);
+            document.getElementById("inspector").scrollIntoView({ behavior: "smooth", block: "nearest" });
+          });
+          btn.appendChild(el("div", "text-xs font-semibold text-red-600 dark:text-red-300 break-all", b.tag));
+          const sub = el("div", "flex items-center justify-between text-xs text-[var(--muted-foreground)]");
+          sub.appendChild(el("span", "truncate", b.title));
+          sub.appendChild(el("span", "shrink-0 ml-2 font-mono", `${b.clean_streak}/2`));
+          btn.appendChild(sub);
+          bWrap.appendChild(btn);
+        });
+      }
+
+      function selectConcept(cid) {
+        selectedId = cid;
+        renderDag();
+        renderMissions();
+        renderInspector();
+      }
+
+      renderHeader();
+      renderDag();
+      renderMissions();
+      renderInspector();
+      renderBottomStrip();
+      window.addEventListener("resize", fitDag);
+    })();
+  </script>
+</body>
+</html>

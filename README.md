@@ -18,6 +18,7 @@
 <p align="center">
   <a href="#why-study-harness">Why study-harness?</a> ·
   <a href="#core-features">Core Features</a> ·
+  <a href="#interactive-course-hub">Course Hub</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#quick-start">Quick Start</a> ·
   <a href="#daily-workflows">Daily Workflows</a> ·
@@ -54,9 +55,21 @@ Generic "chat with your PDF" assistants forget what you struggled with yesterday
 | **Anti-Hindsight Grading & Receipts** | Every FSRS-eligible check locks its criteria and traps into `rubrics_committed.jsonl` **before** grading. Assessments append immutably to `assessments.jsonl`, emit a transparent 1-line receipt, and support instant append-only disputes via `log-override`. |
 | **6-Dimension Student Model** | Deterministically rebuilds `student/state.json` across Answer Quality, Evidence-Shrunk Mastery (5 tiers with multi-day independence gates), Confidence Calibration, Consistency/Oscillation, Active Misconceptions, and Exam Readiness. |
 | **Clean-Room FSRS-6 + Exam Capping** | Pure-Python 21-parameter FSRS-6 (`04:00` day rollover, `S_MIN = 0.01`, same-day short-term stability) with exam-deadline interval capping (`R(exam) >= 0.92`, final buffer days), 6-factor priority ranking, and anti-repeat modality rotation. |
+| **Interactive Course Hub (`generative_ui`)** | Zero-server, read-only single-file HTML/SVG dashboard rendered deterministically by `student.py dashboard` into the Antigravity side pane: interactive Skill Tree DAG, Today's Focus board, FSRS-6 forgetting curves, misconception `clean_streak/2` trackers, anti-spoiler notes, and 1-click **"Copy study prompt"** bridging back to chat. |
 
 > [!IMPORTANT]
 > **Hard deterministic boundary**: Antigravity handles reasoning, vision, and Socratic dialogue via `.agents/`, while **every write** to `kb/` and `student/` flows exclusively through `scripts/*.py` with atomic POSIX writes (`fsync` + `os.replace` + directory `fsync`), per-course `.lock` files, and fail-closed `schema_version: 1` checks.
+
+---
+
+## Interactive Course Hub
+
+Instead of staring at raw terminal JSON, every `/ingest-course`, `/study-session`, and `/review-queue` run automatically generates and refreshes a self-contained **Course Hub** (`course_dashboard.html`) in the Antigravity side pane via `student.py dashboard` — strictly read-only, with zero web server and zero hallucinated metrics.
+
+### How Students Interact with It
+1. **Keep the Course Hub open beside the chat**: inspect exam readiness, countdown ring, 14-day study streak, and the prerequisite **Skill Tree** (hovering traces upstream prerequisites and downstream unlocks; pulsing dots mark due items; `!` marks active misconceptions).
+2. **Pick your target without typing slugs**: choose from clickable `ask_question` prompts in chat, or click any node in the Skill Tree / **Today's Focus** board and hit **Copy study prompt** → paste into chat to jump straight into that concept in its FSRS-recommended modality.
+3. **Stay honest with active recall**: linked propositions, proof chains, and past-exam solution outlines sit behind an **Anti-Spoiler Quick Study Peek** toggle, and UI labels adapt automatically to `EXAMRULES.md` `exam_language` (`en` / `it`).
 
 ---
 
@@ -80,8 +93,10 @@ study-harness/
 ├── scripts/
 │   ├── ingest.py                             # doctor, scan, plan, render, report (Poppler triage)
 │   ├── kb.py                                 # init, commit, candidates, show, search, validate-dag
-│   ├── student.py                            # commit-rubric, log-assessment, log-override, rebuild, status, verify
+│   ├── student.py                            # commit-rubric, log-assessment, log-override, rebuild, status, verify, dashboard
 │   └── schedule.py                           # recommend, explain (clean-room FSRS-6 + exam capping)
+├── assets/
+│   └── dashboard.html                        # Read-only Course Hub template (Antigravity generative_ui)
 ├── courses/
 │   ├── _template/EXAMRULES.md                # Starter governance template (tracked)
 │   └── <slug>/                               # Local course workspace (gitignored by default)
@@ -199,7 +214,7 @@ Drop lecture PDFs, handwritten note photos (`PNG`/`JPEG`), Markdown/LaTeX notes,
 1. Runs `ingest.py scan` (SHA-256 deduplication + Poppler PDF triage) and `ingest.py plan` (bounded 3–5 visual/math or 6–10 clean-text page chunks).
 2. Renders visual/math PDF pages via `ingest.py render` and reads PNGs/photos directly with Antigravity vision — transcribing equations into LaTeX and flagging clipped/illegible regions rather than guessing.
 3. Deduplicates serially against existing concepts/propositions using `kb.py candidates` (bilingual BM25) and commits atomically via `kb.py commit`.
-4. Runs `ingest.py report --markdown`, `student.py rebuild`, and `student.py verify`, presenting a **100% page-coverage Anomaly Report** for spot-checking.
+4. Runs `ingest.py report --markdown`, `student.py rebuild`, `student.py verify`, and refreshes the **Course Hub** (`student.py dashboard`), presenting a **100% page-coverage Anomaly Report** for spot-checking.
 
 ### 2. Guided Study & Practice (`/study-session`)
 
@@ -208,8 +223,8 @@ Start a daily study session or submit a text, LaTeX, or handwritten photo soluti
 > *"Start a `/study-session` for `numerical-analysis`."*
 
 **What you see:**
-- **Daily startup summary**: exam countdown, `course_exam_readiness`, mastery tier counts, and top recommended concepts with target modalities.
-- **Adaptive phase selection**: diagnostic **Prober** (`fsrs_eligible: false`), cycle-validated Mermaid **Planner** (`kb.py validate-dag`), 1-step-per-turn **Teacher** (`predict -> teach -> check`), or **Practitioner** (`R0–R5` hint ladder with post-conclude pause).
+- **Visual startup + Course Hub**: refreshes `course_dashboard.html` in the side pane alongside a concise chat summary (exam countdown, `course_exam_readiness`, mastery tiers, and top recommended concepts by human title) plus clickable `ask_question` topic, confidence, and hint choices.
+- **Adaptive phase selection**: diagnostic **Prober** (`fsrs_eligible: false`), cycle-validated Mermaid **Planner** (`kb.py validate-dag`), 1-step-per-turn **Teacher** (`predict -> teach -> check`, with targeted inline `<agent-embed>` concept visuals when helpful), or **Practitioner** (`R0–R5` hint ladder with post-conclude pause).
 - **Pre-committed rubric + transparent 1-line receipt** after every graded check:
 
 ```text
@@ -231,7 +246,7 @@ Clear due items or drill high-risk exam topics:
 **What you see:**
 - Prioritized FSRS-6 queue ordered by the 6-factor composite score (`memory 0.30`, `exam 0.22`, `prereq 0.15`, `weakness 0.15`, `inconsistency 0.10`, `difficulty 0.08`).
 - Automatic **modality rotation** and explicit targeting of active misconceptions so you cannot overfit to a single flashcard phrasing.
-- Post-session readiness delta comparing before/after `course_exam_readiness` and updated due dates.
+- Post-session readiness delta comparing before/after `course_exam_readiness`, updated due dates, and a refreshed **Course Hub** artifact.
 
 > [!TIP]
 > You can upload a photo of handwritten math derivations directly in chat during `/study-session` or `/review-queue`. The tutor inspects the image, asks to clarify any smudged symbol before penalizing it, and records the reference in `assessments.jsonl`.
@@ -257,6 +272,9 @@ python3 scripts/student.py verify --course <slug>
 
 # Deterministically rebuild student/state.json from immutable JSONL ledgers
 python3 scripts/student.py rebuild --course <slug>
+
+# Render the read-only interactive Course Hub HTML snapshot
+python3 scripts/student.py dashboard --course <slug> --out /tmp/course_dashboard.html
 ```
 
 <details>
@@ -290,6 +308,7 @@ python3 scripts/student.py rebuild --course <slug>
 | `python3 scripts/student.py rebuild --course <slug> [--now <ISO>]` | Deterministically replay ledgers into unified 6-dimension `student/state.json`. |
 | `python3 scripts/student.py status --course <slug>` | Print exam countdown, `course_exam_readiness`, tier counts, and due summary. |
 | `python3 scripts/student.py verify --course <slug>` | Run full course integrity audit (returns exit code `0` iff `"ok": true`). |
+| `python3 scripts/student.py dashboard --course <slug> [--out <path>] [--now <ISO>]` | Render the read-only interactive Course Hub HTML (`--out` writes atomically and prints JSON summary). |
 
 #### `scripts/schedule.py`
 | Command | Purpose |

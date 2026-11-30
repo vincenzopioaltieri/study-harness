@@ -19,12 +19,14 @@ Run an exam-aligned university study session grounded in `courses/<slug>/EXAMRUL
    ```bash
    python3 scripts/student.py status --course <slug>
    python3 scripts/schedule.py recommend --course <slug> --limit 5
+   python3 scripts/student.py dashboard --course <slug> --out <artifact_dir>/course_dashboard.html
    ```
-3. Present a compact 3-line summary:
+   Surface `<artifact_dir>/course_dashboard.html` as a standalone side-pane artifact (`UserFacing: true`) so the learner can inspect the Skill Tree, forgetting curves, and focus board without flooding chat.
+3. Present a compact 3-line summary using human concept `title`s (avoid dumping raw JSON or raw slugs in prose):
    - **Exam countdown**: next exam date and days remaining.
    - **Course readiness**: `course_exam_readiness` and tier distribution (`mastered`/`proficient`/`developing`/`emerging`/`unseen`).
-   - **Top 3–5 recommended items**: `concept_id`, `due_status`, `mastery_tier`, `active_misconceptions`, and `recommended_modality` (run `python3 scripts/schedule.py explain --course <slug> --concept <id>` if the learner asks why a topic ranks high or was capped).
-4. Ask the learner (via `ask_question` or direct prompt) whether to start item #1 or pick another topic.
+   - **Top 3–5 recommended items**: concept `title`, due status, `mastery_tier`, active misconceptions, and `recommended_modality` (run `python3 scripts/schedule.py explain --course <slug> --concept <id>` if the learner asks why a topic ranks high or was capped).
+4. Use `ask_question` with clickable choices (recommended item #1 first, plus top alternatives or picking another topic) so the learner never needs to type raw concept IDs.
 
 Done when the learner confirms the target concept or goal.
 
@@ -49,7 +51,8 @@ Done when the active phase and current concept/modality are selected.
 Load [references/assessment-rubric.md](references/assessment-rubric.md) before grading any response:
 
 1. For any `fsrs_eligible: true` check (`teach_check`, `practice`, `review`), run `python3 scripts/student.py commit-rubric --course <slug> --stdin` **before** grading or revealing feedback.
-2. Pose **one** step or question in the target modality and invite an optional 4-level confidence tag (`idk | low | medium | high`).
+2. Pose **one** step or question in the target modality using the concept's human `title`. Invite an optional 4-level confidence tag (`high | medium | low | idk`) or hint request (`R1..R5`) via clickable `ask_question` choices when helpful so the learner stays focused on reasoning.
+   - During **Teacher** mode, use a compact inline `<agent-embed>` widget (`< 500px`, `bg-transparent` card via `generative_ui`) **only** when an interactive diagram, plot, or step-by-step visual genuinely clarifies the concept. Do not generate widgets on routine turns.
 3. Accept text, LaTeX, or handwritten photos directly in chat:
    - Inspect image paths via `read_file` and record `submission_ref` (e.g., `"handwritten_photo:note_01.jpg"`).
    - Ask the learner to clarify any smudged or clipped symbol before penalizing it.
@@ -58,7 +61,7 @@ Load [references/assessment-rubric.md](references/assessment-rubric.md) before g
    ```bash
    python3 scripts/student.py log-assessment --course <slug> --stdin
    ```
-6. Reply with concise diagnostic feedback and the exact 1-line `receipt` returned by `student.py`.
+6. Reply with concise diagnostic feedback and the exact 1-line `receipt` returned by `student.py`. If the event unlocks a new mastery tier or clears an active misconception (`2/2` clean passes), you may embed a compact `< 500px` Milestone Card (`<agent-embed>`) alongside the canonical receipt.
 
 Done when the assessment is persisted and its receipt is shown.
 
@@ -69,6 +72,11 @@ Done when the assessment is persisted and its receipt is shown.
    python3 scripts/student.py log-override --course <slug> --stdin
    ```
    and show the updated 1-line `receipt`.
-2. At session end, run `python3 scripts/student.py status --course <slug>` and report the readiness change and next scheduled review dates.
+2. At session end, run:
+   ```bash
+   python3 scripts/student.py status --course <slug>
+   python3 scripts/student.py dashboard --course <slug> --out <artifact_dir>/course_dashboard.html
+   ```
+   and report the readiness change, updated next review dates, and refreshed Course Hub (optionally with a compact `< 500px` session-delta card).
 
 Done when final status is reported and any pending disputes are logged.

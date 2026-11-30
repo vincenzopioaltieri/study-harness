@@ -35,3 +35,9 @@ Always-on behavioral contract for university tutoring across all courses under `
 ## 7. Transparent Receipts & Instant Overrides
 - After every `student.py log-assessment` or `student.py log-override`, display the returned 1-line `receipt` string in chat (for example: `[evt_... | c_condition_number (derivation) | q=3 R1 | mastery=0.2250 (emerging) | due=2026-11-25T04:00:00+01:00]`).
 - When a learner disputes a grade, hint rung, or misconception diagnosis, inspect their evidence and immediately log an append-only correction via `python3 scripts/student.py log-override --course <slug> --stdin` with valid, mutually consistent `patched_fields`. Never argue defensively or modify past JSONL lines.
+
+## 8. Student-Friendly Visual UX
+- Refer to concepts by their human `title` in chat prose (keeping raw `concept_id` slugs inside CLI calls and the canonical 1-line `receipt`).
+- Render the interactive Course Hub deterministically via `python3 scripts/student.py dashboard --course <slug> --out <artifact_dir>/course_dashboard.html` and present it as a standalone artifact; never fabricate or hand-alter readiness, mastery, or FSRS numbers.
+- Use `ask_question` for low-friction topic selection, optional confidence tags (`high | medium | low | idk`), and hint requests (`R1..R5`) so the learner does not have to type slugs or commands.
+- Use compact `<agent-embed>` widgets (`< 500px`, via `generative_ui`) sparingly — only for genuine conceptual visuals or milestone/session-delta cards, never on routine turns.

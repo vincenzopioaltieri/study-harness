@@ -18,11 +18,14 @@ Run a focused spaced-repetition review session driven by `scripts/schedule.py` a
    ```bash
    python3 scripts/student.py status --course <slug>
    python3 scripts/schedule.py recommend --course <slug> --limit 10
+   python3 scripts/student.py dashboard --course <slug> --out <artifact_dir>/course_dashboard.html
    ```
-3. Record baseline `course_exam_readiness` and present:
+   Surface `<artifact_dir>/course_dashboard.html` as a standalone side-pane artifact (`UserFacing: true`) so the learner can inspect due items, skill tree status, and forgetting curves visually.
+3. Record baseline `course_exam_readiness` and present using human concept `title`s (no raw slug dumps):
    - Exam countdown (`next_exam`, `days_to_exam`) and baseline readiness.
-   - Prioritized queue showing `concept_id`, `due_status`, `mastery_tier`, `recommended_modality`, `interval_capped_reason`, and `active_misconceptions`.
+   - Prioritized queue showing concept `title`, due status, `mastery_tier`, `recommended_modality`, `interval_capped_reason`, and active misconceptions.
    - If the learner asks why a concept is prioritized or interval-capped, run `python3 scripts/schedule.py explain --course <slug> --concept <id>`.
+4. Use `ask_question` to confirm starting item #1, picking a batch size, or focusing on active misconceptions.
 
 Done when baseline status is recorded and the queue is presented.
 
@@ -40,12 +43,12 @@ Work through queued concepts **one prompt per turn**:
    ```bash
    python3 scripts/student.py commit-rubric --course <slug> --stdin
    ```
-5. Pose **one** modality-matched prompt and invite an optional 4-level confidence tag (`idk | low | medium | high`). Accept text, LaTeX, or handwritten photo (`read_file` + `submission_ref`).
+5. Pose **one** modality-matched prompt using the concept's human `title`, and invite an optional 4-level confidence tag (`high | medium | low | idk`) or hint request (`R1..R5`) via clickable `ask_question` choices when helpful. Accept text, LaTeX, or handwritten photo (`read_file` + `submission_ref`).
 6. Grade strictly against the committed rubric, log with `"mode": "review"` and `"fsrs_eligible": true`:
    ```bash
    python3 scripts/student.py log-assessment --course <slug> --stdin
    ```
-7. Show concise diagnostic feedback and the exact 1-line `receipt` returned by `student.py`.
+7. Show concise diagnostic feedback and the exact 1-line `receipt` returned by `student.py`. Reserve compact `<agent-embed>` Milestone Cards (`< 500px`, via `generative_ui`) strictly for tier level-ups or `2/2` misconception resolutions — never on routine turns.
    - If the learner disputes the grade, hint rung, or misconception, immediately run `python3 scripts/student.py log-override --course <slug> --stdin` and echo the updated receipt.
    - After any `R4`/`R5` conclusion, pause briefly before advancing to the next concept.
 
@@ -57,7 +60,8 @@ Done when the learner finishes the planned review batch or ends the session.
    ```bash
    python3 scripts/student.py status --course <slug>
    python3 scripts/schedule.py recommend --course <slug> --limit 5
+   python3 scripts/student.py dashboard --course <slug> --out <artifact_dir>/course_dashboard.html
    ```
-2. Report the `course_exam_readiness` delta versus Step 1 baseline, misconceptions resolved or still active, and updated next due dates.
+2. Report the `course_exam_readiness` delta versus Step 1 baseline, misconceptions resolved or still active, updated next due dates, and the refreshed Course Hub (optionally with a compact `< 500px` summary card).
 
 Done when the post-session summary is presented.

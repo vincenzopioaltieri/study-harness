@@ -1289,5 +1289,340 @@ class CliAndE2ELifecycleTests(unittest.TestCase):
             self.assertFalse(json.loads(p_bad_tags.stderr)["ok"])
 
 
+class DashboardTests(unittest.TestCase):
+    def _extract_embedded_payload(self, html: str) -> tuple[str, dict]:
+        marker = '<script id="tutor-studio-data" type="application/json">'
+        start = html.find(marker)
+        self.assertNotEqual(start, -1, "Missing embedded JSON script tag")
+        start += len(marker)
+        end = html.find("</script>", start)
+        self.assertNotEqual(end, -1, "Unterminated embedded JSON script tag")
+        raw_json = html[start:end]
+        return raw_json, json.loads(raw_json)
+
+    def _run_cli(self, args: list[str]) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, str(ROOT / "scripts" / "student.py"), *args],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_empty_course_dashboard_renders_cleanly(self) -> None:
+        import kb
+        import student
+
+        with tempfile.TemporaryDirectory() as tmp:
+            courses_root = Path(tmp) / "courses"
+            course_dir = kb.init_course("empty_course", courses_root=courses_root)
+            html, payload = student.render_dashboard_html(course_dir, now="2026-11-30T10:00:00+01:00")
+            raw_json, decoded = self._extract_embedded_payload(html)
+
+            self.assertEqual(decoded, payload)
+            self.assertNotIn(student.DASHBOARD_DATA_PLACEHOLDER, html)
+            self.assertNotIn("</script>", raw_json)
+            self.assertEqual(decoded["course"]["slug"], "empty_course")
+            self.assertEqual(decoded["concepts"], [])
+            self.assertEqual(decoded["course"]["due_now"], 0)
+            self.assertEqual(len(decoded["activity"]["days_14"]), 14)
+            self.assertEqual(decoded["activity"]["streak_days"], 0)
+
+    def test_populated_italian_course_with_dag_misconceptions_and_exam_cap(self) -> None:
+        import kb
+        import student
+
+        with tempfile.TemporaryDirectory() as tmp:
+            course_dir = _make_course(tmp, exam_dates=["2026-12-05"])
+            exam_rules_path = course_dir / "EXAMRULES.md"
+            exam_rules_path.write_text(
+                exam_rules_path.read_text(encoding="utf-8").replace("exam_language: en", "exam_language: it"),
+                encoding="utf-8",
+            )
+
+            # Add a second proposition and a derivation chain
+            prov = [
+                {
+                    "source_id": "src_a19f02bc1188",
+                    "rel_path": "sources/professor/lecture_03_conditioning.pdf",
+                    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                    "authority": "professor",
+                    "locator": {"type": "pdf_page", "page": 8, "section": "2.3", "visual_elements": ["equation"]},
+                    "extraction_confidence": "high",
+                }
+            ]
+            kb.commit_kb(
+                course_dir,
+                {
+                    "propositions": [
+                        {
+                            "prop_id": "p_11a0bc9012ef",
+                            "concept_ids": ["c_condition_number"],
+                            "kind": "formula",
+                            "statement": "dx = A^-1 db for nonsingular A.",
+                            "source_authority": "professor",
+                            "provenance": prov,
+                        }
+                    ],
+                    "chains": [
+                        {
+                            "chain_id": "ch_9f012bc44a7e",
+                            "concept_id": "c_condition_number",
+                            "kind": "derivation",
+                            "premises": ["p_11a0bc9012ef"],
+                            "conclusion": "p_4c89e1a03f12",
+                            "justification": "Apply induced norm submultiplicativity.",
+                            "source_authority": "professor",
+                            "provenance": prov,
+                        }
+                    ],
+                },
+            )
+
+            rub_cond = student.commit_rubric(
+                course_dir,
+                {
+                    "timestamp": "2026-11-28T10:00:00+01:00",
+                    "concept_id": "c_condition_number",
+                    "modality": "derivation",
+                    "prompt_summary": "Derive RHS perturbation bound.",
+                    "expected_criteria": ["Submultiplicativity", "Norm inversion"],
+                    "common_traps": ["Wrong inequality direction"],
+                },
+            )["rubric_commit_id"]
+
+            # Day 1: introduce active misconception 'trap_active' + 'trap_resolved'
+            student.log_assessment(
+                course_dir,
+                {
+                    "timestamp": "2026-11-28T10:05:00+01:00",
+                    "concept_id": "c_condition_number",
+                    "mode": "teach_check",
+                    "modality": "derivation",
+                    "rubric_commit_id": rub_cond,
+                    "quality": 2,
+                    "hint_rung": "R2",
+                    "confidence": "high",
+                    "miss_class": "execution",
+                    "misconception_tags": ["trap_resolved"],
+                    "evidence_summary": "Inverted inequality initially.",
+                    "fsrs_eligible": True,
+                },
+                now="2026-11-28T10:06:00+01:00",
+            )
+            # Day 2 & Day 3: two clean passes resolve 'trap_resolved'; high rating triggers exam cap before 2026-12-05
+            for ts in ("2026-11-29T10:05:00+01:00", "2026-11-30T10:05:00+01:00"):
+                student.log_assessment(
+                    course_dir,
+                    {
+                        "timestamp": ts,
+                        "concept_id": "c_condition_number",
+                        "mode": "review",
+                        "modality": "derivation",
+                        "rubric_commit_id": rub_cond,
+                        "quality": 4,
+                        "hint_rung": "R0",
+                        "confidence": "high",
+                        "miss_class": "none",
+                        "misconception_tags": [],
+                        "evidence_summary": "Clean derivation without hints.",
+                        "fsrs_eligible": True,
+                    },
+                    now=ts,
+                )
+
+            # Add an active misconception on c_matrix_norms
+            rub_norm = student.commit_rubric(
+                course_dir,
+                {
+                    "timestamp": "2026-11-30T10:10:00+01:00",
+                    "concept_id": "c_matrix_norms",
+                    "modality": "recall",
+                    "prompt_summary": "State induced operator norm definition.",
+                    "expected_criteria": ["Supremum over nonzero x"],
+                    "common_traps": ["Frobenius vs spectral confusion"],
+                },
+            )["rubric_commit_id"]
+            student.log_assessment(
+                course_dir,
+                {
+                    "timestamp": "2026-11-30T10:15:00+01:00",
+                    "concept_id": "c_matrix_norms",
+                    "mode": "review",
+                    "modality": "recall",
+                    "rubric_commit_id": rub_norm,
+                    "quality": 1,
+                    "hint_rung": "R3",
+                    "confidence": "high",
+                    "miss_class": "discrimination",
+                    "misconception_tags": ["frobenius_not_induced"],
+                    "evidence_summary": "Confused Frobenius with induced 2-norm.",
+                    "fsrs_eligible": True,
+                },
+                now="2026-11-30T10:20:00+01:00",
+            )
+
+            html, _ = student.render_dashboard_html(course_dir, now="2026-11-30T10:20:00+01:00")
+            _, data = self._extract_embedded_payload(html)
+
+            self.assertEqual(data["course"]["exam_language"], "it")
+            self.assertEqual(data["course"]["next_exam"], "2026-12-05")
+            self.assertEqual(data["course"]["days_to_exam"], 5)
+            self.assertEqual(data["course"]["summary"]["total_concepts"], 2)
+            self.assertEqual(data["activity"]["streak_days"], 3)
+            self.assertTrue(data["activity"]["studied_today"])
+            self.assertAlmostEqual(data["fsrs_config"]["w20"], 0.1542, places=4)
+
+            by_id = {c["concept_id"]: c for c in data["concepts"]}
+            self.assertIn("c_condition_number", by_id)
+            self.assertIn("c_matrix_norms", by_id)
+
+            cond = by_id["c_condition_number"]
+            self.assertEqual(cond["prerequisites"], ["c_matrix_norms"])
+            self.assertIsNotNone(cond["interval_capped_reason"])
+            self.assertEqual([m["tag"] for m in cond["misconceptions"]["resolved"]], ["trap_resolved"])
+            self.assertEqual(len(cond["propositions"]), 2)
+            self.assertEqual(len(cond["chains"]), 1)
+            self.assertEqual(len(cond["problems"]), 1)
+
+            # Verify 6 priority factor contributions sum to priority
+            factor_sum = sum(f["contribution"] for f in cond["factors"].values())
+            self.assertAlmostEqual(factor_sum, cond["priority"], places=3)
+
+            norms = by_id["c_matrix_norms"]
+            self.assertEqual([m["tag"] for m in norms["misconceptions"]["active"]], ["frobenius_not_induced"])
+            self.assertEqual(len(data["active_misconceptions"]), 1)
+            self.assertEqual(data["active_misconceptions"][0]["concept_id"], "c_matrix_norms")
+
+    def test_xss_escaping_and_unicode_preservation(self) -> None:
+        import kb
+        import student
+
+        with tempfile.TemporaryDirectory() as tmp:
+            courses_root = Path(tmp) / "courses"
+            course_dir = kb.init_course("xss_course", courses_root=courses_root)
+            prov = [
+                {
+                    "source_id": "src_a19f02bc1188",
+                    "rel_path": "sources/professor/notes.md",
+                    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                    "authority": "professor",
+                    "locator": {"type": "markdown", "line_start": 1, "line_end": 5, "section": "Intro"},
+                    "extraction_confidence": "high",
+                }
+            ]
+            malicious_title = "Norms </script><img src=x onerror=alert(1)> & κ(A)"
+            malicious_summary = "Check ‖A‖·‖A⁻¹‖ >= 1 && <script>evil()</script> \u2028 line"
+            kb.commit_kb(
+                course_dir,
+                {
+                    "concepts": [
+                        {
+                            "concept_id": "c_xss_test",
+                            "title": malicious_title,
+                            "summary": malicious_summary,
+                            "prerequisites": [],
+                            "supported_modalities": ["recall"],
+                            "exam_relevance": 0.9,
+                            "difficulty_prior": 0.5,
+                            "source_authority": "professor",
+                            "provenance": prov,
+                        }
+                    ]
+                },
+            )
+            html, _ = student.render_dashboard_html(course_dir, now="2026-11-30T10:00:00+01:00")
+            raw_json, decoded = self._extract_embedded_payload(html)
+
+            self.assertNotIn("</script>", raw_json)
+            self.assertNotIn("<img", raw_json)
+            self.assertNotIn("<script>", raw_json)
+            self.assertNotIn("\u2028", raw_json)
+            self.assertEqual(decoded["concepts"][0]["title"], malicious_title)
+            self.assertEqual(decoded["concepts"][0]["summary"], malicious_summary)
+
+    def test_cli_out_atomic_write_and_readonly_guarantee(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            course_dir = _make_course(tmp, exam_dates=["2027-01-15"])
+            courses_root = course_dir.parent
+
+            def _snapshot_tree(root: Path) -> dict[str, bytes]:
+                snap: dict[str, bytes] = {}
+                for sub in ("kb", "student"):
+                    for p in sorted((root / sub).rglob("*")):
+                        if p.is_file():
+                            snap[str(p.relative_to(root))] = p.read_bytes()
+                return snap
+
+            before = _snapshot_tree(course_dir)
+            out_file = Path(tmp) / "artifacts" / "course_dashboard.html"
+
+            # 1. --out mode writes HTML atomically and returns compact JSON summary
+            proc_out = self._run_cli(
+                [
+                    "dashboard",
+                    "--course",
+                    "numerical_methods",
+                    "--out",
+                    str(out_file),
+                    "--now",
+                    "2026-11-30T10:00:00+01:00",
+                    "--root",
+                    str(courses_root),
+                ]
+            )
+            self.assertEqual(proc_out.returncode, 0, proc_out.stderr)
+            summary = json.loads(proc_out.stdout)
+            self.assertTrue(summary["ok"])
+            self.assertEqual(summary["course_slug"], "numerical_methods")
+            self.assertEqual(summary["output_path"], str(out_file))
+            self.assertEqual(summary["concepts"], 2)
+            self.assertEqual(summary["due_now"], 0)
+            self.assertTrue(out_file.exists())
+
+            # 2. stdout mode outputs raw HTML matching --out file
+            proc_stdout = self._run_cli(
+                [
+                    "dashboard",
+                    "--course",
+                    "numerical_methods",
+                    "--now",
+                    "2026-11-30T10:00:00+01:00",
+                    "--root",
+                    str(courses_root),
+                ]
+            )
+            self.assertEqual(proc_stdout.returncode, 0, proc_stdout.stderr)
+            self.assertEqual(proc_stdout.stdout, out_file.read_text(encoding="utf-8"))
+
+            # 3. Protected course directory write refusal
+            proc_bad_out = self._run_cli(
+                [
+                    "dashboard",
+                    "--course",
+                    "numerical_methods",
+                    "--out",
+                    str(course_dir / "student" / "dashboard.html"),
+                    "--root",
+                    str(courses_root),
+                ]
+            )
+            self.assertEqual(proc_bad_out.returncode, 1)
+            self.assertFalse(json.loads(proc_bad_out.stderr)["ok"])
+
+            # 4. Read-only guarantee: kb/ and student/ untouched
+            after = _snapshot_tree(course_dir)
+            self.assertEqual(before, after)
+
+    def test_template_and_core_rule_constraints(self) -> None:
+        template_text = (ROOT / "assets" / "dashboard.html").read_text(encoding="utf-8")
+        self.assertIn("https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js", template_text)
+        self.assertNotIn(":root", template_text)
+        self.assertNotIn("text-[10px]", template_text)
+        self.assertNotIn("text-[11px]", template_text)
+
+        rule_bytes = (ROOT / ".agents" / "rules" / "tutor-core.md").read_bytes()
+        self.assertLess(len(rule_bytes), 6144)
+
+
 if __name__ == "__main__":
     unittest.main()
