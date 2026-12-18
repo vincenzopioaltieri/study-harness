@@ -1,25 +1,31 @@
 # Tutor Studio Agent Instructions
 
-Antigravity-native adaptive university learning harness. Design specification: [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md).
+Cross-platform, multi-harness adaptive university learning system (`Linux`, `macOS`, `Windows` · `Antigravity`, `Codex`, `Claude Code`, `OpenCode`, `Pi`, and any `AGENTS.md` / Agent Skills harness). Design specification: [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md).
+
+## Always-On Core Protocol
+- **Mandatory tutoring contract**: Before probing, planning, teaching, ingesting, or grading any course under `courses/<slug>/`, load and enforce [`.agents/rules/tutor-core.md`](.agents/rules/tutor-core.md) (auto-injected in Antigravity and via `CLAUDE.md` in Claude Code; read it explicitly at session start in Codex, OpenCode, Pi, and other `AGENTS.md` harnesses).
 
 ## Stack & Layout
-- **Runtime**: Python 3.12+ (stdlib + `PyYAML` + system Poppler `pdfinfo`, `pdftotext`, `pdftoppm`, `pdfimages`).
-- **Antigravity layer**: `.agents/rules/tutor-core.md` (always-on, `<6 KB`) and 3 Skills under `.agents/skills/{ingest-course,study-session,review-queue}/`.
-- **Deterministic CLI**: 4 pure-Python scripts under `scripts/{kb,ingest,student,schedule}.py` (no web server, Electron shell, SQLite, or external AI SDK).
-- **Tests**: `tests/test_{kb,ingest,student,schedule}.py` written with stdlib `unittest` (runnable via `pytest` or `python3 -m unittest`).
+- **Runtime**: Python 3.12+ (stdlib + `PyYAML` + system Poppler `pdfinfo`, `pdftotext`, `pdftoppm`, `pdfimages`). Use `python3` on Linux/macOS or `python` (`py -3`) on Windows (or `.venv` Python).
+- **Agent layer**:
+  - `.agents/rules/tutor-core.md` (`< 6 KB` core epistemic, exam-governance, rubric & UX contract).
+  - `.agents/skills/{ingest-course,study-session,review-queue}/SKILL.md` (canonical Agent Skills discovered natively by Antigravity, Codex, OpenCode, and Pi).
+  - `CLAUDE.md` + `.claude/skills/{ingest-course,study-session,review-queue}/SKILL.md` (real-file shims, zero symlinks, for Claude Code on Windows/macOS/Linux).
+- **Deterministic CLI**: 4 pure-Python scripts under `scripts/{kb,ingest,student,schedule}.py` (cross-platform `flock`/`msvcrt` locking, UTF-8 stdio, `--stdin` or `--input <file>` payloads).
+- **Tests**: `tests/test_{kb,ingest,student,schedule}.py` written with stdlib `unittest` (runnable via `pytest` or `python -m unittest`).
 - **Course data**: `courses/<slug>/` holding `EXAMRULES.md`, read-only `sources/{professor,exams,external}/`, `kb/{ingest_manifest.json, concepts.jsonl, propositions.jsonl, chains.jsonl, problems.jsonl}`, and `student/{rubrics_committed.jsonl, assessments.jsonl, state.json}`.
 
 ## Test & Verification Commands
-- Full test suite: `pytest -q` (fallback when `pytest` is absent: `python3 -m unittest discover -s tests`)
-- Single module: `pytest tests/test_kb.py` (or `python3 -m unittest tests/test_kb.py`)
-- Environment preflight: `python3 scripts/ingest.py doctor`
-- Course integrity audit: `python3 scripts/student.py verify --course <slug>`
+- Test: `python3 -c "import yaml" && python3 -m unittest discover -s tests || python -m unittest discover -s tests`
+- Pytest (when active in `.venv` / PATH): `pytest -q` (single module: `pytest tests/test_kb.py`)
+- Environment preflight: `python3 scripts/ingest.py doctor` (`python` on Windows)
+- Course integrity audit: `python3 scripts/student.py verify --course <slug>` (`python` on Windows)
 
 ## v0.1 Scope & Hard Constraints
-- **Minimal footprint (`<= 4` scripts, `<= 4` Skills)**: Keep all deterministic logic inside `scripts/{kb,ingest,student,schedule}.py` and all workflows inside the 3 v0.1 Skills + 1 Rule.
+- **Minimal footprint (`<= 4` scripts, `<= 4` Skills)**: Keep all deterministic logic inside `scripts/{kb,ingest,student,schedule}.py` and all workflows inside the 3 canonical Skills + 1 Rule.
 - **Clean-room licensing**: Author all Python code, rules, and prompts from scratch (zero copying from AGPL-3.0 LearnHarness); implement FSRS-6 from the open specification and verify parity ($\le 10^{-6}$) against MIT `py-fsrs` reference vectors.
-- **Script-only state writes**: Mutate `kb/` and `student/` exclusively through `scripts/*.py` using atomic writes (`fsync` + `os.replace` + POSIX `dir_fd` `fsync`) and per-course `.lock`. Treat `sources/` as read-only and `student/{rubrics_committed,assessments}.jsonl` as append-only (log corrections via `student.py log-override`).
-- **Schema discipline**: Keep `"schema_version": 1` on every record, `student/state.json` unified, and ingestion anomalies inside `kb/ingest_manifest.json` `issues[]`. Defer v0.2+ scope (`exam-sim`, `.agents/hooks.json`, `merged_into`, `scope_tags`, `scheduler_config.json`, `session_state.json`, binary `submissions/` archive, SQLite read index).
+- **Script-only state writes**: Mutate `kb/` and `student/` exclusively through `scripts/*.py` using atomic writes (`fsync` + `os.replace` + POSIX `dir_fd` `fsync` / Windows retry) and per-course `.lock`. Treat `sources/` as read-only and `student/{rubrics_committed,assessments}.jsonl` as append-only (log corrections via `student.py log-override`). On Windows PowerShell / `cmd.exe`, prefer `--input <utf8_json_path>` over shell-piped `--stdin` to avoid codepage or quoting corruption.
+- **Schema discipline**: Keep `"schema_version": 1` on every record, `student/state.json` unified, and ingestion anomalies inside `kb/ingest_manifest.json` `issues[]`.
 
 ## Blueprint Reference Pointer
 Read [`docs/BLUEPRINT.md`](docs/BLUEPRINT.md) before editing or implementing when your task touches:

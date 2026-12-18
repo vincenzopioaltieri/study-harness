@@ -23,7 +23,7 @@ Reference consulted when committing rubrics, grading submissions (text, LaTeX, o
 
 ## 2. Handwritten Photo Grading Protocol
 
-- Inspect the submitted image via `read_file` when a file path is provided (or directly from the chat attachment).
+- Inspect the submitted image via your harness's multimodal file/image reader (`read_file` / `Read` / vision attachment) when a file path or attachment is provided.
 - Record `"submission_ref": "handwritten_photo:<filename_or_label>"`.
 - Verify every line carefully; if any subscript, exponent, or line is illegible or clipped, ask the learner to confirm what they wrote before deducting credit.
 
@@ -39,7 +39,9 @@ Both `log-assessment` and merged post-patch `log-override` records must satisfy:
 
 ## 4. Exact CLI Payloads (`scripts/student.py`)
 
-### Pre-Commit Rubric (`student.py commit-rubric --course <slug> --stdin`)
+*(Pass payloads via `--stdin` in POSIX shells, or write `.scratch/<name>.tmp-json`, pass `--input .scratch/<name>.tmp-json`, and delete the temp file on Windows PowerShell / `cmd.exe`.)*
+
+### Pre-Commit Rubric (`student.py commit-rubric --course <slug> --stdin | --input <file>`)
 
 ```json
 {

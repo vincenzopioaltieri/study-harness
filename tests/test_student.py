@@ -1623,6 +1623,84 @@ class DashboardTests(unittest.TestCase):
         rule_bytes = (ROOT / ".agents" / "rules" / "tutor-core.md").read_bytes()
         self.assertLess(len(rule_bytes), 6144)
 
+    def test_input_file_cli_and_multi_harness_layout(self) -> None:
+        # 1. Verify CLAUDE.md and .claude/skills/* exist as real regular files (not symlinks) matching .agents/skills/*
+        claude_md = ROOT / "CLAUDE.md"
+        self.assertTrue(claude_md.is_file())
+        self.assertFalse(claude_md.is_symlink())
+        self.assertIn("@AGENTS.md", claude_md.read_text(encoding="utf-8"))
+        self.assertIn("@.agents/rules/tutor-core.md", claude_md.read_text(encoding="utf-8"))
+
+        for skill_name in ("ingest-course", "study-session", "review-queue"):
+            canonical = ROOT / ".agents" / "skills" / skill_name / "SKILL.md"
+            claude_shim = ROOT / ".claude" / "skills" / skill_name / "SKILL.md"
+            self.assertTrue(canonical.is_file())
+            self.assertTrue(claude_shim.is_file())
+            self.assertFalse(claude_shim.is_symlink())
+            self.assertIn(f".agents/skills/{skill_name}/SKILL.md", claude_shim.read_text(encoding="utf-8"))
+
+        # 2. Verify --input <utf8_bom_file> on student.py commit-rubric and --open validation on dashboard
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            _make_course(tmp)
+            courses_root = tmp_path / "courses"
+
+            rubric_payload = {
+                "concept_id": "c_condition_number",
+                "modality": "derivation",
+                "problem_id": None,
+                "prompt_summary": "Dimostrare il bound relativo ≤ κ(A).",
+                "expected_criteria": ["Usare ||b|| <= ||A|| ||x||"],
+                "common_traps": ["Direzione disuguaglianza invertita"],
+            }
+            rub_file = tmp_path / "rubric_bom.json"
+            rub_file.write_bytes(b"\xef\xbb\xbf" + json.dumps(rubric_payload, ensure_ascii=False).encode("utf-8"))
+
+            proc_rub = self._run_cli(
+                [
+                    "commit-rubric",
+                    "--course",
+                    "numerical_methods",
+                    "--input",
+                    str(rub_file),
+                    "--root",
+                    str(courses_root),
+                ]
+            )
+            self.assertEqual(proc_rub.returncode, 0, proc_rub.stderr)
+            self.assertRegex(json.loads(proc_rub.stdout)["rubric_commit_id"], r"^rub_[0-9a-f]{12}$")
+
+            proc_open_err = self._run_cli(
+                [
+                    "dashboard",
+                    "--course",
+                    "numerical_methods",
+                    "--open",
+                    "--root",
+                    str(courses_root),
+                ]
+            )
+            self.assertEqual(proc_open_err.returncode, 1)
+            self.assertIn("--open requires --out", proc_open_err.stderr)
+
+            # 3. Dashboard --out must refuse overwriting EXAMRULES.md or another course's protected dirs
+            for forbidden_out in (
+                courses_root / "numerical_methods" / "EXAMRULES.md",
+                courses_root / "other_course" / "student" / "state.json",
+            ):
+                proc_forbidden = self._run_cli(
+                    [
+                        "dashboard",
+                        "--course",
+                        "numerical_methods",
+                        "--out",
+                        str(forbidden_out),
+                        "--root",
+                        str(courses_root),
+                    ]
+                )
+                self.assertEqual(proc_forbidden.returncode, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -767,6 +767,7 @@ def _load_course_inputs(course_dir: Path) -> tuple[dict[str, Any], dict[str, Any
 
 
 def main(argv: list[str] | None = None) -> int:
+    kb.configure_stdio_utf8()
     parser = argparse.ArgumentParser(description="Tutor Studio FSRS-6 & Priority Scheduler CLI")
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -794,7 +795,7 @@ def main(argv: list[str] | None = None) -> int:
             res = explain_concept(kb_data, rules, state, args.concept, now=args.now)
             print(json.dumps(res, indent=2, ensure_ascii=False))
             return 0
-    except (ValueError, FileNotFoundError, json.JSONDecodeError) as exc:
+    except (ValueError, FileNotFoundError, OSError, json.JSONDecodeError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}), file=sys.stderr)
         return 1
     return 2

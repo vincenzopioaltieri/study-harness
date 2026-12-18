@@ -132,6 +132,22 @@ class DoctorPreflightTests(unittest.TestCase):
         self.assertIn("python>=3.12", report["missing"])
         self.assertIn("pyyaml", report["missing"])
 
+    def test_resolve_poppler_tool_honors_poppler_path_env(self) -> None:
+        import ingest
+        import os
+
+        with tempfile.TemporaryDirectory() as tmp:
+            fake_bin_dir = Path(tmp)
+            exe_name = "pdfinfo.exe" if os.name == "nt" else "pdfinfo"
+            fake_exe = fake_bin_dir / exe_name
+            fake_exe.write_text("#!/bin/sh\n", encoding="utf-8")
+            if os.name != "nt":
+                fake_exe.chmod(0o755)
+            with mock.patch.dict(os.environ, {"POPPLER_PATH": str(fake_bin_dir)}):
+                resolved = ingest._resolve_poppler_tool("pdfinfo")
+            self.assertIsNotNone(resolved)
+            self.assertEqual(Path(resolved).resolve(), fake_exe.resolve())
+
 
 class ScanAndTriageTests(unittest.TestCase):
     def test_scan_dedup_authority_single_pass_pdf_triage_and_corrupt_detection(self) -> None:
