@@ -10,6 +10,7 @@ import math
 import re
 import sys
 import uuid
+import webbrowser
 from pathlib import Path
 from typing import Any, Mapping, Sequence
 
@@ -1372,9 +1373,12 @@ def generate_dashboard(
     html, payload = render_dashboard_html(course_dir, now=now, template_path=template_path)
     if out_path is not None:
         resolved_out = out_path.resolve()
-        for protected in ("sources", "kb", "student"):
-            protected_dir = (course_dir / protected).resolve()
-            if resolved_out == protected_dir or resolved_out.is_relative_to(protected_dir):
+        courses_parent = course_dir.resolve().parent
+        if resolved_out.name.upper() == "EXAMRULES.MD":
+            raise ValueError(f"Refusing to overwrite EXAMRULES.md with dashboard: {out_path}")
+        if resolved_out.is_relative_to(courses_parent):
+            rel_parts = resolved_out.relative_to(courses_parent).parts
+            if len(rel_parts) >= 2 and rel_parts[1] in ("sources", "kb", "student"):
                 raise ValueError(f"Refusing to write dashboard inside protected course directory: {out_path}")
         kb.atomic_write_text(out_path, html)
     return {
@@ -1388,23 +1392,30 @@ def generate_dashboard(
 
 
 def main(argv: list[str] | None = None) -> int:
+    kb.configure_stdio_utf8()
     parser = argparse.ArgumentParser(description="Tutor Studio Student Ledger & Knowledge Model CLI")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    rub_p = sub.add_parser("commit-rubric", help="Pre-commit an immutable grading rubric from stdin JSON")
+    rub_p = sub.add_parser("commit-rubric", help="Pre-commit an immutable grading rubric from JSON")
     rub_p.add_argument("--course", required=True, help="Course slug")
-    rub_p.add_argument("--stdin", action="store_true", required=True, help="Read JSON payload from stdin")
+    rub_src = rub_p.add_mutually_exclusive_group(required=True)
+    rub_src.add_argument("--stdin", action="store_true", help="Read JSON payload from stdin")
+    rub_src.add_argument("--input", type=Path, default=None, help="Read UTF-8 JSON payload from file path")
     rub_p.add_argument("--root", type=Path, default=kb.DEFAULT_COURSES_ROOT, help="Courses root directory")
 
-    ass_p = sub.add_parser("log-assessment", help="Validate and append an assessment event from stdin JSON")
+    ass_p = sub.add_parser("log-assessment", help="Validate and append an assessment event from JSON")
     ass_p.add_argument("--course", required=True, help="Course slug")
-    ass_p.add_argument("--stdin", action="store_true", required=True, help="Read JSON payload from stdin")
+    ass_src = ass_p.add_mutually_exclusive_group(required=True)
+    ass_src.add_argument("--stdin", action="store_true", help="Read JSON payload from stdin")
+    ass_src.add_argument("--input", type=Path, default=None, help="Read UTF-8 JSON payload from file path")
     ass_p.add_argument("--now", default=None, help="Optional ISO-8601 rebuild timestamp")
     ass_p.add_argument("--root", type=Path, default=kb.DEFAULT_COURSES_ROOT, help="Courses root directory")
 
-    ov_p = sub.add_parser("log-override", help="Validate and append an assessment_override from stdin JSON")
+    ov_p = sub.add_parser("log-override", help="Validate and append an assessment_override from JSON")
     ov_p.add_argument("--course", required=True, help="Course slug")
-    ov_p.add_argument("--stdin", action="store_true", required=True, help="Read JSON payload from stdin")
+    ov_src = ov_p.add_mutually_exclusive_group(required=True)
+    ov_src.add_argument("--stdin", action="store_true", help="Read JSON payload from stdin")
+    ov_src.add_argument("--input", type=Path, default=None, help="Read UTF-8 JSON payload from file path")
     ov_p.add_argument("--now", default=None, help="Optional ISO-8601 rebuild timestamp")
     ov_p.add_argument("--root", type=Path, default=kb.DEFAULT_COURSES_ROOT, help="Courses root directory")
 
@@ -1424,6 +1435,12 @@ def main(argv: list[str] | None = None) -> int:
     dash_p = sub.add_parser("dashboard", help="Render read-only interactive Course Hub HTML")
     dash_p.add_argument("--course", required=True, help="Course slug")
     dash_p.add_argument("--out", type=Path, default=None, help="Optional HTML output path (atomic write)")
+    dash_p.add_argument(
+        "--open",
+        action="store_true",
+        dest="open_browser",
+        help="Open rendered HTML in default web browser (requires --out)",
+    )
     dash_p.add_argument("--now", default=None, help="Optional ISO-8601 reference timestamp")
     dash_p.add_argument("--root", type=Path, default=kb.DEFAULT_COURSES_ROOT, help="Courses root directory")
 
@@ -1431,15 +1448,15 @@ def main(argv: list[str] | None = None) -> int:
     try:
         course_dir = kb.resolve_course_dir(args.root, args.course)
         if args.command == "commit-rubric":
-            payload = json.loads(sys.stdin.read())
+            payload = json.loads(kb.read_cli_text(use_stdin=args.stdin, input_path=args.input))
             print(json.dumps(commit_rubric(course_dir, payload), ensure_ascii=False))
             return 0
         if args.command == "log-assessment":
-            payload = json.loads(sys.stdin.read())
+            payload = json.loads(kb.read_cli_text(use_stdin=args.stdin, input_path=args.input))
             print(json.dumps(log_assessment(course_dir, payload, now=args.now), ensure_ascii=False))
             return 0
         if args.command == "log-override":
-            payload = json.loads(sys.stdin.read())
+            payload = json.loads(kb.read_cli_text(use_stdin=args.stdin, input_path=args.input))
             print(json.dumps(log_override(course_dir, payload, now=args.now), ensure_ascii=False))
             return 0
         if args.command == "rebuild":
@@ -1453,14 +1470,21 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(report, indent=2, ensure_ascii=False))
             return 0 if report["ok"] else 1
         if args.command == "dashboard":
+            if args.open_browser and args.out is None:
+                raise ValueError("--open requires --out <path>")
             res = generate_dashboard(course_dir, out_path=args.out, now=args.now)
             if args.out is not None:
+                if args.open_browser:
+                    try:
+                        res["opened"] = bool(webbrowser.open(args.out.resolve().as_uri()))
+                    except Exception:
+                        res["opened"] = False
                 res.pop("html", None)
                 print(json.dumps(res, ensure_ascii=False))
             else:
                 sys.stdout.write(res["html"])
             return 0
-    except (ValueError, FileNotFoundError, json.JSONDecodeError) as exc:
+    except (ValueError, FileNotFoundError, OSError, json.JSONDecodeError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}), file=sys.stderr)
         return 1
     return 2

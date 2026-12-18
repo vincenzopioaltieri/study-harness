@@ -12,7 +12,7 @@ Reference consulted during `study-session` (and during `R0–R5` hints in `revie
 
 ### Planner (Validated Prerequisite DAG)
 - Construct the minimal prerequisite DAG from known foundations up to the exam target, respecting `EXAMRULES.md` `rigor_level`.
-- Express the plan as a Mermaid flowchart using concept IDs (`A --> B` or `A[Label] --> B[Label]`) and validate acyclicity before presenting:
+- Express the plan as a Mermaid flowchart using concept IDs (`A --> B` or `A[Label] --> B[Label]`) and validate acyclicity before presenting (`python` on Windows, `--input .scratch/dag.tmp-md` on PowerShell / `cmd.exe`):
   ```bash
   python3 scripts/kb.py validate-dag --course <slug> --stdin
   ```

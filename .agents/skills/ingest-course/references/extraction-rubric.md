@@ -61,7 +61,7 @@ Valid `locator` objects by `type`:
 - `"markdown"`: `{"type": "markdown", "line_start": 10, "line_end": 42, "section": "## 2.3"}`
 - `"image"`: `{"type": "image", "width": 1600, "height": 1200}`
 
-### `kb.py candidates` Input (`--stdin`)
+### `kb.py candidates` Input (`--stdin` or `--input .scratch/cand.tmp-json`)
 
 ```json
 {
@@ -71,7 +71,7 @@ Valid `locator` objects by `type`:
 }
 ```
 
-### `kb.py commit` Input (`--stdin`)
+### `kb.py commit` Input (`--stdin` or `--input .scratch/commit.tmp-json`)
 
 ```json
 {

@@ -1,8 +1,8 @@
 """Unit tests for scripts/kb.py."""
 
 import datetime as dt
-import fcntl
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -22,7 +22,13 @@ class StorageAndLockingTests(unittest.TestCase):
             courses_root.mkdir()
             outside = Path(tmp) / "outside"
             outside.mkdir()
-            (courses_root / "escape").symlink_to(outside)
+            symlink_created = False
+            try:
+                (courses_root / "escape").symlink_to(outside, target_is_directory=True)
+                symlink_created = True
+            except OSError as exc:
+                if os.name != "nt" or getattr(exc, "winerror", None) != 1314:
+                    raise
 
             self.assertEqual(
                 kb.resolve_course_dir(courses_root, "numerical_methods"),
@@ -35,8 +41,9 @@ class StorageAndLockingTests(unittest.TestCase):
             for bad in ("../evil", ".hidden", "a/b", "BadCaps", "_template", ""):
                 with self.assertRaises(ValueError):
                     kb.resolve_course_dir(courses_root, bad)
-            with self.assertRaises(ValueError):
-                kb.resolve_course_dir(courses_root, "escape")
+            if symlink_created:
+                with self.assertRaises(ValueError):
+                    kb.resolve_course_dir(courses_root, "escape")
 
     def test_atomic_json_and_jsonl_roundtrip_and_fail_closed_version(self) -> None:
         import kb
@@ -75,9 +82,9 @@ class StorageAndLockingTests(unittest.TestCase):
             course_dir = Path(tmp) / "demo"
             course_dir.mkdir()
             with kb.course_lock(course_dir, exclusive=True):
-                with open(course_dir / ".lock", "a+", encoding="utf-8") as second:
-                    with self.assertRaises(BlockingIOError):
-                        fcntl.flock(second.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                with self.assertRaises(OSError):
+                    with kb.try_lock_exclusive_nb(course_dir / ".lock"):
+                        pass
 
 
 class CourseInitTests(unittest.TestCase):
@@ -578,6 +585,137 @@ class DagValidationTests(unittest.TestCase):
             bad_json = json.loads(bad_proc.stdout)
             self.assertFalse(bad_json["ok"])
             self.assertIsNotNone(bad_json["cycle"])
+
+    def test_windows_portability_input_file_bom_crlf_and_backslash_provenance(self) -> None:
+        import kb
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            courses_root = tmp_path / "courses"
+            course_dir = kb.init_course("win_demo", courses_root=courses_root)
+
+            # CRLF line endings + UTF-8 BOM in EXAMRULES.md must parse cleanly
+            crlf_rules = (course_dir / "EXAMRULES.md").read_text(encoding="utf-8").replace("\n", "\r\n")
+            (course_dir / "EXAMRULES.md").write_bytes(b"\xef\xbb\xbf" + crlf_rules.encode("utf-8"))
+            parsed = kb.load_exam_rules(course_dir)
+            self.assertEqual(parsed["course_slug"], "win_demo")
+
+            # Read-only commands on non-existent course must fail without creating phantom .lock dir
+            missing_proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "scripts" / "kb.py"),
+                    "show",
+                    "--course",
+                    "not_initialized_yet",
+                    "--root",
+                    str(courses_root),
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=False,
+            )
+            self.assertEqual(missing_proc.returncode, 1)
+            self.assertFalse((courses_root / "not_initialized_yet").exists())
+
+            # --input with UTF-8 BOM (PowerShell Set-Content -Encoding UTF8) and Windows backslash rel_path
+            payload = {
+                "concepts": [
+                    {
+                        "concept_id": "c_cond_num",
+                        "title": "Numero di Condizionamento ≤ κ(A)",
+                        "summary": "Sensibilità del sistema lineare Ax = b.",
+                        "aliases": ["condition number"],
+                        "prerequisites": [],
+                        "supported_modalities": ["recall", "derivation"],
+                        "source_authority": "professor",
+                        "review_status": "unverified",
+                        "provenance": [
+                            {
+                                "source_id": "src_112233445566",
+                                "rel_path": r"sources\professor\lezione_01.pdf",
+                                "sha256": "a" * 64,
+                                "authority": "professor",
+                                "locator": {"type": "pdf_page", "page": 1},
+                            }
+                        ],
+                    }
+                ]
+            }
+            payload_file = tmp_path / "commit_bom.json"
+            payload_file.write_bytes(b"\xef\xbb\xbf" + json.dumps(payload, ensure_ascii=False).encode("utf-8"))
+
+            proc = subprocess.run(
+                [
+                    sys.executable,
+                    str(ROOT / "scripts" / "kb.py"),
+                    "commit",
+                    "--course",
+                    "win_demo",
+                    "--input",
+                    str(payload_file),
+                    "--root",
+                    str(courses_root),
+                ],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            loaded = kb.load_kb(course_dir)
+            stored = loaded["concepts"]["c_cond_num"]
+            self.assertEqual(stored["provenance"][0]["rel_path"], "sources/professor/lezione_01.pdf")
+            self.assertIn("κ(A)", stored["title"])
+
+    def test_windows_msvcrt_locking_and_replace_retry_simulation(self) -> None:
+        import kb
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            course_dir = tmp_path / "win_lock"
+            course_dir.mkdir()
+            calls: list[tuple[int, int]] = []
+
+            class FakeMsvcrt:
+                LK_NBLCK = 2
+                LK_UNLCK = 0
+
+                def __init__(self) -> None:
+                    self._fail_once = True
+
+                def locking(self, fd: int, mode: int, nbytes: int) -> None:
+                    calls.append((mode, nbytes))
+                    if mode == self.LK_NBLCK and self._fail_once:
+                        self._fail_once = False
+                        raise PermissionError("Transient Windows lock contention")
+
+            fake_msvcrt = FakeMsvcrt()
+            with mock.patch.object(kb, "fcntl", None), mock.patch.object(kb, "msvcrt", fake_msvcrt):
+                with kb.course_lock(course_dir, exclusive=True):
+                    pass
+            self.assertEqual(
+                calls,
+                [(FakeMsvcrt.LK_NBLCK, 1), (FakeMsvcrt.LK_NBLCK, 1), (FakeMsvcrt.LK_UNLCK, 1)],
+            )
+
+            # Verify _replace_atomic retries transient Windows Defender PermissionError
+            target_file = tmp_path / "state.json"
+            real_replace = os.replace
+            attempts = {"n": 0}
+
+            def flaky_replace(src: Path, dst: Path) -> None:
+                attempts["n"] += 1
+                if attempts["n"] < 3:
+                    raise PermissionError("WinError 32: file in use")
+                real_replace(src, dst)
+
+            with mock.patch.object(kb.os, "name", "nt"), mock.patch.object(kb.os, "replace", side_effect=flaky_replace):
+                kb.atomic_write_text(target_file, '{"schema_version": 1}\n')
+            self.assertEqual(attempts["n"], 3)
+            self.assertEqual(target_file.read_text(encoding="utf-8"), '{"schema_version": 1}\n')
 
 
 if __name__ == "__main__":

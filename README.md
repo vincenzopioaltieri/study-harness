@@ -3,7 +3,8 @@
 </p>
 
 <p align="center">
-  <a href="#quick-start"><img src="https://img.shields.io/badge/Google_Antigravity-Native_Rules_%26_Skills-38BDF8?style=for-the-badge" alt="Google Antigravity Native" /></a>
+  <a href="#supported-agent-harnesses"><img src="https://img.shields.io/badge/Harnesses-Antigravity_%7C_Codex_%7C_Claude_Code_%7C_OpenCode_%7C_Pi-38BDF8?style=for-the-badge" alt="Multi-Harness Native" /></a>
+  <a href="#prerequisites"><img src="https://img.shields.io/badge/OS-Linux_%7C_macOS_%7C_Windows-10B981?style=for-the-badge" alt="Linux, macOS, Windows" /></a>
   <a href="#prerequisites"><img src="https://img.shields.io/badge/Python-3.12%2B-34D399?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.12+" /></a>
   <a href="#architecture"><img src="https://img.shields.io/badge/Storage-Zero_External_DB-A78BFA?style=for-the-badge" alt="Zero External DB" /></a>
   <a href="#core-features"><img src="https://img.shields.io/badge/Scheduler-Clean--Room_FSRS--6-FBBF24?style=for-the-badge" alt="FSRS-6 Scheduler" /></a>
@@ -12,7 +13,7 @@
 
 <p align="center">
   <strong>Stop chatting with disposable PDF wrappers.</strong><br/>
-  <code>study-harness</code> turns Google Antigravity into a local-first, exam-governed university tutor backed by an objective Course Knowledge Base, an immutable 6-dimension Student Model, and a clean-room FSRS-6 scheduler — with zero web server and zero external database.
+  <code>study-harness</code> turns your AI coding agent (Google Antigravity, OpenAI Codex, Claude Code, OpenCode, Pi) on Linux, macOS, or Windows into a local-first, exam-governed university tutor backed by an objective Course Knowledge Base, an immutable 6-dimension Student Model, and a clean-room FSRS-6 scheduler — with zero external database.
 </p>
 
 <p align="center">
@@ -58,13 +59,27 @@ Generic "chat with your PDF" assistants forget what you struggled with yesterday
 | **Interactive Course Hub (`generative_ui`)** | Zero-server, read-only single-file HTML/SVG dashboard rendered deterministically by `student.py dashboard` into the Antigravity side pane: interactive Skill Tree DAG, Today's Focus board, FSRS-6 forgetting curves, misconception `clean_streak/2` trackers, anti-spoiler notes, and 1-click **"Copy study prompt"** bridging back to chat. |
 
 > [!IMPORTANT]
-> **Hard deterministic boundary**: Antigravity handles reasoning, vision, and Socratic dialogue via `.agents/`, while **every write** to `kb/` and `student/` flows exclusively through `scripts/*.py` with atomic POSIX writes (`fsync` + `os.replace` + directory `fsync`), per-course `.lock` files, and fail-closed `schema_version: 1` checks.
+> **Hard deterministic boundary**: Your agent harness handles reasoning, vision, and Socratic dialogue via `AGENTS.md` / `CLAUDE.md` / `.agents/` / `.claude/`, while **every write** to `kb/` and `student/` flows exclusively through `scripts/*.py` with atomic cross-platform writes (`fsync` + `os.replace` + POSIX directory `fsync` / Windows lock-retry), per-course `.lock` files (`flock` on POSIX, `msvcrt` on Windows), UTF-8 I/O, and fail-closed `schema_version: 1` checks.
+
+---
+
+## Supported Agent Harnesses
+
+`study-harness` works out-of-the-box across major agentic coding harnesses on **Linux, macOS, and Windows** (zero Unix symlinks required):
+
+| Harness | Auto-Loaded Instructions | Discovered Skills | Course Hub Output |
+| :--- | :--- | :--- | :--- |
+| **Google Antigravity** (`agy` / IDE) | `AGENTS.md` + `.agents/rules/tutor-core.md` | `.agents/skills/*` (`/ingest-course`, `/study-session`, `/review-queue`) | Side-pane artifact (`<artifact_dir>/course_dashboard.html`) |
+| **OpenAI Codex** (`codex` / App) | `AGENTS.md` → `.agents/rules/tutor-core.md` | `.agents/skills/*` (`$ingest-course`, `$study-session`, `$review-queue`) | `courses/<slug>/course_dashboard.html` (`--open`) |
+| **Claude Code** (`claude`) | `CLAUDE.md` (`@AGENTS.md` + `@.agents/rules/tutor-core.md`) | `.claude/skills/*` (`/ingest-course`, `/study-session`, `/review-queue`) | `courses/<slug>/course_dashboard.html` (`--open`) |
+| **OpenCode** (`opencode`) | `AGENTS.md` → `.agents/rules/tutor-core.md` | `.agents/skills/*` | `courses/<slug>/course_dashboard.html` (`--open`) |
+| **Pi** (`pi-coding-agent`) | `AGENTS.md` → `.agents/rules/tutor-core.md` | `.agents/skills/*` (`/skill:ingest-course`, `/skill:study-session`, `/skill:review-queue`) | `courses/<slug>/course_dashboard.html` (`--open`) |
 
 ---
 
 ## Interactive Course Hub
 
-Instead of staring at raw terminal JSON, every `/ingest-course`, `/study-session`, and `/review-queue` run automatically generates and refreshes a self-contained **Course Hub** (`course_dashboard.html`) in the Antigravity side pane via `student.py dashboard` — strictly read-only, with zero web server and zero hallucinated metrics.
+Instead of staring at raw terminal JSON, every `/ingest-course`, `/study-session`, and `/review-queue` run automatically generates and refreshes a self-contained **Course Hub** (`course_dashboard.html`) via `student.py dashboard` (rendered in the Antigravity side pane, or saved to `courses/<slug>/course_dashboard.html` with optional `--open` in Codex, Claude Code, OpenCode, and Pi) — strictly read-only, with zero external database and zero hallucinated metrics.
 
 ### How Students Interact with It
 1. **Keep the Course Hub open beside the chat**: inspect exam readiness, countdown ring, 14-day study streak, and the prerequisite **Skill Tree** (hovering traces upstream prerequisites and downstream unlocks; pulsing dots mark due items; `!` marks active misconceptions).
@@ -83,13 +98,17 @@ Instead of staring at raw terminal JSON, every `/ingest-course`, `/study-session
 
 ```text
 study-harness/
+├── AGENTS.md                                 # Cross-harness instructions (Antigravity, Codex, OpenCode, Pi)
+├── CLAUDE.md                                 # Claude Code instructions (@AGENTS.md + @.agents/rules/tutor-core.md)
 ├── .agents/
 │   ├── rules/
-│   │   └── tutor-core.md                     # Always-on rigor, authority, rubric & receipt contract
-│   └── skills/
+│   │   └── tutor-core.md                     # Core epistemic, authority, rubric & receipt contract
+│   └── skills/                               # Canonical Agent Skills (Antigravity, Codex, OpenCode, Pi)
 │       ├── ingest-course/                    # Multimodal scan, chunked vision read, BM25 dedup, report
 │       ├── study-session/                    # Daily startup, Prober, DAG Planner, Teacher, R0-R5 Practitioner
 │       └── review-queue/                     # Prioritized FSRS-6 due queue & modality-rotated revision
+├── .claude/
+│   └── skills/                               # Windows-safe skill forwarders for Claude Code
 ├── scripts/
 │   ├── ingest.py                             # doctor, scan, plan, render, report (Poppler triage)
 │   ├── kb.py                                 # init, commit, candidates, show, search, validate-dag
@@ -116,9 +135,9 @@ For full JSONL schemas, 6-dimension math, and FSRS-6 design notes, see [`docs/BL
 
 ### Prerequisites
 
-- **Google Antigravity IDE** or the **`agy` CLI** (workspace automatically discovers `.agents/rules/` and `.agents/skills/`).
-- **Python 3.12+** with **`PyYAML`**.
-- **Poppler CLI utilities**: `pdfinfo`, `pdftotext`, `pdftoppm`, `pdfimages`.
+- **Any supported AI agent harness**: **Google Antigravity** (`agy`), **OpenAI Codex** (`codex`), **Claude Code** (`claude`), **OpenCode** (`opencode`), or **Pi** (`pi`).
+- **Python 3.12+** with **`PyYAML`** (`python3` on Linux/macOS; `python` or `py -3` on Windows).
+- **Poppler CLI utilities**: `pdfinfo`, `pdftotext`, `pdftoppm`, `pdfimages` (on Windows, `scripts/ingest.py` auto-discovers `PATH`, `POPPLER_PATH`, WinGet, Scoop, and Chocolatey installs).
 
 ```bash
 # Ubuntu / Debian
@@ -129,12 +148,18 @@ brew install poppler
 python3 -m pip install pyyaml
 ```
 
+```powershell
+# Windows (PowerShell via WinGet or Scoop)
+winget install Python.Python.3.12 oschwartz10612.Poppler
+python -m pip install pyyaml
+```
+
 ### 1. Clone & Run Preflight
 
 ```bash
 git clone https://github.com/vincenzopioaltieri/study-harness.git
 cd study-harness
-python3 scripts/ingest.py doctor
+python3 scripts/ingest.py doctor   # On Windows: python scripts/ingest.py doctor
 ```
 
 Confirm `"ok": true` (verifies Python `>= 3.12`, `PyYAML`, and all four Poppler binaries).
@@ -202,7 +227,7 @@ desired_retention: 0.90
 
 ## Daily Workflows
 
-Open the `study-harness` workspace in **Google Antigravity** (or run `agy`) and invoke the three Skills naturally or by skill name:
+Open the `study-harness` workspace in **Google Antigravity**, **OpenAI Codex**, **Claude Code**, **OpenCode**, or **Pi** and invoke the three Skills naturally or by skill name:
 
 ### 1. Ingest Course Materials (`/ingest-course`)
 
@@ -273,12 +298,14 @@ python3 scripts/student.py verify --course <slug>
 # Deterministically rebuild student/state.json from immutable JSONL ledgers
 python3 scripts/student.py rebuild --course <slug>
 
-# Render the read-only interactive Course Hub HTML snapshot
-python3 scripts/student.py dashboard --course <slug> --out /tmp/course_dashboard.html
+# Render the read-only interactive Course Hub HTML snapshot (use 'python' on Windows)
+python3 scripts/student.py dashboard --course <slug> --out courses/<slug>/course_dashboard.html --open
 ```
 
 <details>
 <summary><strong>Full CLI Reference (all 4 scripts)</strong></summary>
+
+*(All `--course` commands also accept `[--root <courses_dir>]`; on Windows use `python` instead of `python3` and prefer `--input .scratch/payload.tmp-json` over shell-piped `--stdin` in PowerShell / `cmd.exe`.)*
 
 #### `scripts/ingest.py`
 | Command | Purpose |
@@ -293,22 +320,22 @@ python3 scripts/student.py dashboard --course <slug> --out /tmp/course_dashboard
 | Command | Purpose |
 | :--- | :--- |
 | `python3 scripts/kb.py init <slug>` | Scaffold a new course directory from `courses/_template/EXAMRULES.md`. |
-| `python3 scripts/kb.py candidates --course <slug> --stdin [--top-k 5]` | Retrieve top-K bilingual BM25 duplicate candidates for proposed KB items. |
-| `python3 scripts/kb.py commit --course <slug> --stdin` | Validate schemas, check DAG acyclicity, simplify chains, and commit atomically. |
+| `python3 scripts/kb.py candidates --course <slug> (--stdin \| --input <path>) [--top-k 5]` | Retrieve top-K bilingual BM25 duplicate candidates for proposed KB items. |
+| `python3 scripts/kb.py commit --course <slug> (--stdin \| --input <path>)` | Validate schemas, check DAG acyclicity, simplify chains, and commit atomically. |
 | `python3 scripts/kb.py show --course <slug> [--concept <id>]` | Inspect course KB counts or a specific concept with its propositions, chains, and problems. |
 | `python3 scripts/kb.py search --course <slug> --query "<text>" [--limit 5]` | Search the Course KB via bilingual BM25. |
-| `python3 scripts/kb.py validate-dag --course <slug> [--stdin]` | Validate acyclicity of the Course KB graph or a Mermaid flowchart DAG from stdin. |
+| `python3 scripts/kb.py validate-dag --course <slug> [--stdin \| --input <path>]` | Validate acyclicity of the Course KB graph or a Mermaid flowchart DAG. |
 
 #### `scripts/student.py`
 | Command | Purpose |
 | :--- | :--- |
-| `python3 scripts/student.py commit-rubric --course <slug> --stdin` | Pre-commit immutable grading criteria and common traps before grading. |
-| `python3 scripts/student.py log-assessment --course <slug> --stdin [--now <ISO>]` | Validate cross-field invariants, append assessment, rebuild state, print 1-line receipt. |
-| `python3 scripts/student.py log-override --course <slug> --stdin [--now <ISO>]` | Re-validate patched fields, append immutable override, rebuild state, print updated receipt. |
+| `python3 scripts/student.py commit-rubric --course <slug> (--stdin \| --input <path>)` | Pre-commit immutable grading criteria and common traps before grading. |
+| `python3 scripts/student.py log-assessment --course <slug> (--stdin \| --input <path>) [--now <ISO>]` | Validate cross-field invariants, append assessment, rebuild state, print 1-line receipt. |
+| `python3 scripts/student.py log-override --course <slug> (--stdin \| --input <path>) [--now <ISO>]` | Re-validate patched fields, append immutable override, rebuild state, print updated receipt. |
 | `python3 scripts/student.py rebuild --course <slug> [--now <ISO>]` | Deterministically replay ledgers into unified 6-dimension `student/state.json`. |
 | `python3 scripts/student.py status --course <slug>` | Print exam countdown, `course_exam_readiness`, tier counts, and due summary. |
 | `python3 scripts/student.py verify --course <slug>` | Run full course integrity audit (returns exit code `0` iff `"ok": true`). |
-| `python3 scripts/student.py dashboard --course <slug> [--out <path>] [--now <ISO>]` | Render the read-only interactive Course Hub HTML (`--out` writes atomically and prints JSON summary). |
+| `python3 scripts/student.py dashboard --course <slug> [--out <path>] [--open] [--now <ISO>]` | Render the read-only interactive Course Hub HTML (`--out` writes atomically; `--open` launches browser). |
 
 #### `scripts/schedule.py`
 | Command | Purpose |

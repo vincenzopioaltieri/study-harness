@@ -5,17 +5,25 @@ from __future__ import annotations
 import argparse
 import contextlib
 import datetime as dt
-import fcntl
 import hashlib
 import json
 import math
 import os
 import re
 import sys
+import time
 import unicodedata
 import uuid
 from pathlib import Path
 from typing import Any, Iterator
+
+try:
+    import fcntl
+except ImportError:  # pragma: no cover - Windows
+    fcntl = None  # type: ignore[assignment]
+    import msvcrt
+else:
+    msvcrt = None  # type: ignore[assignment]
 
 import yaml
 
@@ -39,7 +47,25 @@ VALID_LOCATOR_TYPES = frozenset({"pdf_page", "markdown", "image"})
 PRIORITY_WEIGHT_KEYS = frozenset(
     {"w_memory", "w_exam", "w_prereq", "w_difficulty", "w_inconsistency", "w_weakness"}
 )
-FRONTMATTER_RE = re.compile(r"\A---\s*\n(.*?)\n---\s*(?:\n(.*))?\Z", re.S)
+FRONTMATTER_RE = re.compile(r"\A---\s*\r?\n(.*?)\r?\n---\s*(?:\r?\n(.*))?\Z", re.S)
+
+
+def configure_stdio_utf8() -> None:
+    """Force UTF-8 on standard streams so Windows consoles/pipes preserve math and accents."""
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        reconf = getattr(stream, "reconfigure", None)
+        if callable(reconf):
+            with contextlib.suppress(Exception):
+                reconf(encoding="utf-8")
+
+
+def read_cli_text(*, use_stdin: bool = False, input_path: Path | None = None) -> str:
+    """Read UTF-8 payload text from --input <file> or --stdin (tolerating Windows UTF-8 BOM)."""
+    if input_path is not None:
+        return input_path.read_text(encoding="utf-8-sig")
+    if use_stdin:
+        return sys.stdin.read().lstrip("\ufeff")
+    raise ValueError("Provide either --stdin or --input <path>")
 
 
 def validate_course_slug(slug: str) -> str:
@@ -66,18 +92,70 @@ def resolve_course_dir(courses_root: Path, slug: str) -> Path:
     return resolved
 
 
+def _lock_fd_windows(fd: int, *, blocking: bool) -> None:
+    assert msvcrt is not None
+    os.lseek(fd, 0, os.SEEK_SET)
+    if not blocking:
+        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+        return
+    while True:
+        os.lseek(fd, 0, os.SEEK_SET)
+        try:
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+            return
+        except OSError as exc:
+            if isinstance(exc, PermissionError) or getattr(exc, "winerror", None) in (33, 36):
+                time.sleep(0.02)
+                continue
+            raise
+
+
+def _unlock_fd_windows(fd: int) -> None:
+    assert msvcrt is not None
+    os.lseek(fd, 0, os.SEEK_SET)
+    msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
+
+
+@contextlib.contextmanager
+def try_lock_exclusive_nb(lock_path: Path) -> Iterator[None]:
+    """Acquire a non-blocking exclusive lock on lock_path (raises OSError/BlockingIOError on contention)."""
+    with open(lock_path, "a+b") as lock_file:
+        fd = lock_file.fileno()
+        if fcntl is not None:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            try:
+                yield
+            finally:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+        else:
+            _lock_fd_windows(fd, blocking=False)
+            try:
+                yield
+            finally:
+                _unlock_fd_windows(fd)
+
+
 @contextlib.contextmanager
 def course_lock(course_dir: Path, exclusive: bool = True) -> Iterator[None]:
-    """Acquire a per-course advisory flock on <course_dir>/.lock."""
-    course_dir.mkdir(parents=True, exist_ok=True)
+    """Acquire a per-course advisory lock on <course_dir>/.lock (flock on POSIX, msvcrt on Windows)."""
+    if not course_dir.is_dir():
+        raise FileNotFoundError(f"Course directory not found: {course_dir}")
     lock_path = course_dir / ".lock"
-    mode = fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH
-    with open(lock_path, "a+", encoding="utf-8") as lock_file:
-        fcntl.flock(lock_file.fileno(), mode)
-        try:
-            yield
-        finally:
-            fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+    with open(lock_path, "a+b") as lock_file:
+        fd = lock_file.fileno()
+        if fcntl is not None:
+            mode = fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH
+            fcntl.flock(fd, mode)
+            try:
+                yield
+            finally:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+        else:
+            _lock_fd_windows(fd, blocking=True)
+            try:
+                yield
+            finally:
+                _unlock_fd_windows(fd)
 
 
 def _fsync_dir(directory: Path) -> None:
@@ -90,16 +168,30 @@ def _fsync_dir(directory: Path) -> None:
         os.close(dir_fd)
 
 
+def _replace_atomic(src: Path, dst: Path) -> None:
+    if os.name != "nt":
+        os.replace(src, dst)
+        return
+    for attempt in range(5):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if attempt == 4:
+                raise
+            time.sleep(0.02)
+
+
 def atomic_write_text(path: Path, content: str) -> None:
     """Atomically write text using temp file ('x'), fsync, os.replace, and dir fsync."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = path.parent / f".{path.name}.tmp-{uuid.uuid4().hex}"
     try:
-        with open(tmp_path, "x", encoding="utf-8") as handle:
+        with open(tmp_path, "x", encoding="utf-8", newline="\n") as handle:
             handle.write(content)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(tmp_path, path)
+        _replace_atomic(tmp_path, path)
         _fsync_dir(path.parent)
     except Exception:
         with contextlib.suppress(FileNotFoundError):
@@ -123,7 +215,7 @@ def _require_schema_version(obj: Any, source: Path) -> dict[str, Any]:
 
 def read_json(path: Path) -> dict[str, Any]:
     """Read a JSON object and fail closed on unsupported schema_version."""
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
     return _require_schema_version(data, path)
 
 
@@ -133,7 +225,7 @@ def append_jsonl(path: Path, record: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     line = json.dumps(record, ensure_ascii=False) + "\n"
     existed = path.exists()
-    with open(path, "a", encoding="utf-8") as handle:
+    with open(path, "a", encoding="utf-8", newline="\n") as handle:
         handle.write(line)
         handle.flush()
         os.fsync(handle.fileno())
@@ -146,7 +238,7 @@ def read_jsonl(path: Path) -> list[dict[str, Any]]:
     if not path.exists():
         return []
     records: list[dict[str, Any]] = []
-    with open(path, "r", encoding="utf-8") as handle:
+    with open(path, "r", encoding="utf-8-sig") as handle:
         for line_no, raw in enumerate(handle, start=1):
             stripped = raw.strip()
             if not stripped:
@@ -210,7 +302,7 @@ def _parse_iso_date(raw: Any) -> dt.date:
 def load_exam_rules(course_dir: Path) -> dict[str, Any]:
     """Parse and validate EXAMRULES.md YAML frontmatter and Markdown body."""
     path = course_dir / "EXAMRULES.md"
-    raw = path.read_text(encoding="utf-8")
+    raw = path.read_text(encoding="utf-8-sig")
     match = FRONTMATTER_RE.match(raw)
     if not match:
         raise ValueError(f"Missing YAML frontmatter in {path}")
@@ -369,7 +461,9 @@ def _validate_provenance(prov_list: Any) -> list[dict[str, Any]]:
         locator = item.get("locator")
         if not isinstance(locator, dict) or locator.get("type") not in VALID_LOCATOR_TYPES:
             raise ValueError(f"Invalid provenance locator: {locator!r}")
-        cleaned.append(item)
+        normalized = dict(item)
+        normalized["rel_path"] = item["rel_path"].replace("\\", "/")
+        cleaned.append(normalized)
     return cleaned
 
 
@@ -820,6 +914,7 @@ def parse_mermaid_edges(mermaid_text: str) -> list[tuple[str, str]]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    configure_stdio_utf8()
     parser = argparse.ArgumentParser(description="Tutor Studio Course KB CLI")
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -827,14 +922,18 @@ def main(argv: list[str] | None = None) -> int:
     init_p.add_argument("slug", help="Course slug (lowercase letters, digits, '-' or '_')")
     init_p.add_argument("--root", type=Path, default=DEFAULT_COURSES_ROOT, help="Courses root directory")
 
-    commit_p = sub.add_parser("commit", help="Validate and atomically commit KB items from stdin JSON")
+    commit_p = sub.add_parser("commit", help="Validate and atomically commit KB items from JSON")
     commit_p.add_argument("--course", required=True, help="Course slug")
-    commit_p.add_argument("--stdin", action="store_true", required=True, help="Read JSON payload from stdin")
+    commit_src = commit_p.add_mutually_exclusive_group(required=True)
+    commit_src.add_argument("--stdin", action="store_true", help="Read JSON payload from stdin")
+    commit_src.add_argument("--input", type=Path, default=None, help="Read UTF-8 JSON payload from file path")
     commit_p.add_argument("--root", type=Path, default=DEFAULT_COURSES_ROOT, help="Courses root directory")
 
-    cand_p = sub.add_parser("candidates", help="Find top-5 BM25 duplicate candidates from stdin JSON")
+    cand_p = sub.add_parser("candidates", help="Find top-5 BM25 duplicate candidates from JSON")
     cand_p.add_argument("--course", required=True, help="Course slug")
-    cand_p.add_argument("--stdin", action="store_true", required=True, help="Read proposed items JSON from stdin")
+    cand_src = cand_p.add_mutually_exclusive_group(required=True)
+    cand_src.add_argument("--stdin", action="store_true", help="Read proposed items JSON from stdin")
+    cand_src.add_argument("--input", type=Path, default=None, help="Read UTF-8 JSON payload from file path")
     cand_p.add_argument("--top-k", type=int, default=5, help="Max candidates per item")
     cand_p.add_argument("--root", type=Path, default=DEFAULT_COURSES_ROOT, help="Courses root directory")
 
@@ -849,9 +948,11 @@ def main(argv: list[str] | None = None) -> int:
     search_p.add_argument("--limit", type=int, default=5, help="Max results")
     search_p.add_argument("--root", type=Path, default=DEFAULT_COURSES_ROOT, help="Courses root directory")
 
-    dag_p = sub.add_parser("validate-dag", help="Validate acyclicity of Course KB or stdin Mermaid DAG")
+    dag_p = sub.add_parser("validate-dag", help="Validate acyclicity of Course KB or Mermaid DAG")
     dag_p.add_argument("--course", required=True, help="Course slug")
-    dag_p.add_argument("--stdin", action="store_true", help="Read Mermaid flowchart DAG from stdin")
+    dag_src = dag_p.add_mutually_exclusive_group(required=False)
+    dag_src.add_argument("--stdin", action="store_true", help="Read Mermaid flowchart DAG from stdin")
+    dag_src.add_argument("--input", type=Path, default=None, help="Read UTF-8 Mermaid flowchart DAG from file path")
     dag_p.add_argument("--root", type=Path, default=DEFAULT_COURSES_ROOT, help="Courses root directory")
 
     args = parser.parse_args(argv)
@@ -862,11 +963,11 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         course_dir = resolve_course_dir(args.root, args.course)
         if args.command == "commit":
-            payload = json.loads(sys.stdin.read())
+            payload = json.loads(read_cli_text(use_stdin=args.stdin, input_path=args.input))
             print(json.dumps(commit_kb(course_dir, payload)))
             return 0
         if args.command == "candidates":
-            proposed = json.loads(sys.stdin.read())
+            proposed = json.loads(read_cli_text(use_stdin=args.stdin, input_path=args.input))
             print(json.dumps(find_candidates(course_dir, proposed, top_k=args.top_k)))
             return 0
         if args.command == "show":
@@ -876,8 +977,8 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(search_kb(course_dir, args.query, limit=args.limit)))
             return 0
         if args.command == "validate-dag":
-            if args.stdin:
-                edges = parse_mermaid_edges(sys.stdin.read())
+            if args.stdin or args.input is not None:
+                edges = parse_mermaid_edges(read_cli_text(use_stdin=args.stdin, input_path=args.input))
             else:
                 with course_lock(course_dir, exclusive=False):
                     data = load_kb(course_dir)
@@ -885,7 +986,7 @@ def main(argv: list[str] | None = None) -> int:
             res = validate_dag_edges(edges)
             print(json.dumps(res))
             return 0 if res["ok"] else 1
-    except (ValueError, FileExistsError, FileNotFoundError, json.JSONDecodeError) as exc:
+    except (ValueError, FileExistsError, FileNotFoundError, OSError, json.JSONDecodeError) as exc:
         print(json.dumps({"ok": False, "error": str(exc)}), file=sys.stderr)
         return 1
     return 2

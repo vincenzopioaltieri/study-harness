@@ -8,11 +8,13 @@ import hashlib
 import importlib.util
 import json
 import math
+import os
 import re
 import shutil
 import struct
 import subprocess
 import sys
+import uuid
 from pathlib import Path
 from typing import Any, Callable
 
@@ -39,8 +41,51 @@ PAGES_RE = re.compile(r"^Pages:\s*(\d+)\s*$", re.M)
 ENCRYPTED_RE = re.compile(r"^Encrypted:\s*yes\b", re.M | re.I)
 
 
+def _windows_poppler_dirs() -> list[Path]:
+    candidates: list[Path] = []
+    local_app = os.environ.get("LOCALAPPDATA")
+    if local_app:
+        winget_pkgs = Path(local_app) / "Microsoft" / "WinGet" / "Packages"
+        if winget_pkgs.is_dir():
+            for pkg in sorted(winget_pkgs.glob("*Poppler*"), reverse=True):
+                candidates.extend(sorted(pkg.glob("**/Library/bin"), reverse=True))
+                candidates.extend(sorted(pkg.glob("**/bin"), reverse=True))
+    home = Path.home()
+    candidates.append(home / "scoop" / "apps" / "poppler" / "current" / "Library" / "bin")
+    candidates.append(home / "scoop" / "apps" / "poppler" / "current" / "bin")
+    candidates.append(Path("C:/ProgramData/chocolatey/bin"))
+    for prog_env in ("ProgramFiles", "ProgramFiles(x86)"):
+        prog = os.environ.get(prog_env)
+        if prog:
+            poppler_root = Path(prog) / "poppler"
+            if poppler_root.is_dir():
+                candidates.extend(sorted(poppler_root.glob("**/bin"), reverse=True))
+    return [d for d in candidates if d.is_dir()]
+
+
+def _resolve_poppler_tool(name: str) -> str | None:
+    """Resolve a Poppler CLI binary via POPPLER_PATH, PATH, or standard Windows install locations."""
+    env_dir = os.environ.get("POPPLER_PATH") or os.environ.get("POPPLER_BIN")
+    if env_dir:
+        found = shutil.which(name, path=env_dir)
+        if found:
+            return found
+    found = shutil.which(name)
+    if found or os.name != "nt":
+        return found
+    for directory in _windows_poppler_dirs():
+        found = shutil.which(name, path=str(directory))
+        if found:
+            return found
+    return None
+
+
+def _poppler_cmd(name: str) -> str:
+    return _resolve_poppler_tool(name) or name
+
+
 def check_environment(
-    which: Callable[[str], str | None] = shutil.which,
+    which: Callable[[str], str | None] = _resolve_poppler_tool,
     py_version: tuple[int, ...] | None = None,
     has_yaml: bool | None = None,
 ) -> dict[str, object]:
@@ -158,7 +203,14 @@ def _garble_ratio(text: str) -> float:
 
 def _triage_pdf(path: Path) -> tuple[int, dict[str, dict[str, Any]]]:
     """Run 3-call Poppler inspection (`pdfinfo`, `pdftotext`, `pdfimages -list`) once per PDF."""
-    info_proc = subprocess.run(["pdfinfo", str(path)], capture_output=True, text=True, check=False)
+    info_proc = subprocess.run(
+        [_poppler_cmd("pdfinfo"), str(path)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
     if info_proc.returncode != 0:
         raise ValueError(f"pdfinfo failed: {info_proc.stderr.strip() or 'corrupt PDF'}")
     if ENCRYPTED_RE.search(info_proc.stdout):
@@ -170,13 +222,27 @@ def _triage_pdf(path: Path) -> tuple[int, dict[str, dict[str, Any]]]:
     if page_count <= 0:
         raise ValueError("PDF has zero pages")
 
-    text_proc = subprocess.run(["pdftotext", str(path), "-"], capture_output=True, text=True, check=False)
+    text_proc = subprocess.run(
+        [_poppler_cmd("pdftotext"), str(path), "-"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
     if text_proc.returncode != 0:
         raise ValueError(f"pdftotext failed: {text_proc.stderr.strip() or 'text extraction failed'}")
     raw_pages = text_proc.stdout.split("\f")
     page_texts = [raw_pages[i] if i < len(raw_pages) else "" for i in range(page_count)]
 
-    img_proc = subprocess.run(["pdfimages", "-list", str(path)], capture_output=True, text=True, check=False)
+    img_proc = subprocess.run(
+        [_poppler_cmd("pdfimages"), "-list", str(path)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
     if img_proc.returncode != 0:
         raise ValueError(f"pdfimages failed: {img_proc.stderr.strip() or 'image listing failed'}")
     image_counts: dict[int, int] = {}
@@ -288,7 +354,7 @@ def scan_course(course_dir: Path) -> dict[str, Any]:
                         entry["width"] = width
                         entry["height"] = height
                     else:
-                        text = file_path.read_text(encoding="utf-8")
+                        text = file_path.read_text(encoding="utf-8-sig")
                         entry["line_count"] = len(text.splitlines())
                         entry["word_count"] = len(text.split())
                 except (ValueError, UnicodeDecodeError) as exc:
@@ -376,7 +442,7 @@ def _split_markdown_sections(text: str) -> list[tuple[int, int, str]]:
 
 
 def _plan_markdown_chunks(source_id: str, entry: dict[str, Any], course_dir: Path) -> list[dict[str, Any]]:
-    text = (course_dir / entry["rel_path"]).read_text(encoding="utf-8")
+    text = (course_dir / entry["rel_path"]).read_text(encoding="utf-8-sig")
     sections = _split_markdown_sections(text)
     completed = set(entry.get("chunks_completed") or [])
     chunks: list[dict[str, Any]] = []
@@ -535,29 +601,45 @@ def render_pages(
 
     cache_dir = course_dir / ".cache" / "pages" / entry["sha256"][:12]
     cache_dir.mkdir(parents=True, exist_ok=True)
-    prefix = cache_dir / f"raw_dpi{dpi}"
-    for stale in cache_dir.glob(f"raw_dpi{dpi}-*.png"):
-        stale.unlink()
+    run_tag = f"raw_dpi{dpi}_{uuid.uuid4().hex[:8]}"
+    prefix = cache_dir / run_tag
 
     pdf_path = course_dir / entry["rel_path"]
-    proc = subprocess.run(
-        ["pdftoppm", "-png", "-r", str(dpi), "-f", str(start_page), "-l", str(end_page), str(pdf_path), str(prefix)],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if proc.returncode != 0:
-        raise RuntimeError(f"pdftoppm failed: {proc.stderr.strip()}")
-
     rendered: list[str] = []
-    for raw_file in sorted(cache_dir.glob(f"raw_dpi{dpi}-*.png")):
-        suffix = raw_file.stem.rsplit("-", 1)[-1]
-        if not suffix.isdigit():
-            continue
-        pno = int(suffix)
-        target = cache_dir / f"page-{pno:04d}.png"
-        raw_file.replace(target)
-        rendered.append(str(target))
+    try:
+        proc = subprocess.run(
+            [
+                _poppler_cmd("pdftoppm"),
+                "-png",
+                "-r",
+                str(dpi),
+                "-f",
+                str(start_page),
+                "-l",
+                str(end_page),
+                str(pdf_path),
+                str(prefix),
+            ],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        if proc.returncode != 0:
+            raise RuntimeError(f"pdftoppm failed: {proc.stderr.strip()}")
+
+        for raw_file in sorted(cache_dir.glob(f"{run_tag}-*.png")):
+            suffix = raw_file.stem.rsplit("-", 1)[-1]
+            if not suffix.isdigit():
+                continue
+            pno = int(suffix)
+            target = cache_dir / f"page-{pno:04d}.png"
+            kb._replace_atomic(raw_file, target)
+            rendered.append(str(target))
+    finally:
+        for leftover in cache_dir.glob(f"{run_tag}-*.png"):
+            leftover.unlink(missing_ok=True)
     if len(rendered) != (end_page - start_page + 1):
         raise RuntimeError(f"Expected {end_page - start_page + 1} rendered pages, got {len(rendered)}")
     return rendered
@@ -629,6 +711,7 @@ def build_report(course_dir: Path) -> dict[str, Any]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    kb.configure_stdio_utf8()
     parser = argparse.ArgumentParser(description="Tutor Studio ingestion CLI")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("doctor", help="Verify Python, PyYAML, and Poppler tools")
@@ -691,7 +774,7 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 print(json.dumps(rep))
             return 0 if rep["coverage_ok"] else 1
-        except (ValueError, FileNotFoundError, RuntimeError) as exc:
+        except (ValueError, FileNotFoundError, RuntimeError, OSError) as exc:
             print(json.dumps({"ok": False, "error": str(exc)}), file=sys.stderr)
             return 1
     return 2
