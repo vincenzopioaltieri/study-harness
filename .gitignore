@@ -7,3 +7,8 @@ courses/*/.cache/
 courses/*/.lock
 .scratch/
 *.tmp-*
+.venv/
+node_modules/
+web/frontend/node_modules/
+web/frontend/dist/
+web/.pids/

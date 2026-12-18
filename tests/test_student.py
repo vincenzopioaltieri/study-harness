@@ -1479,6 +1479,8 @@ class DashboardTests(unittest.TestCase):
             cond = by_id["c_condition_number"]
             self.assertEqual(cond["prerequisites"], ["c_matrix_norms"])
             self.assertIsNotNone(cond["interval_capped_reason"])
+            self.assertEqual(set(cond["next_intervals_days"].keys()), {"1", "2", "3", "4"})
+            self.assertLessEqual(cond["next_intervals_days"]["4"], 3)  # exam-capped at 2026-12-05 - 2d buffer
             self.assertEqual([m["tag"] for m in cond["misconceptions"]["resolved"]], ["trap_resolved"])
             self.assertEqual(len(cond["propositions"]), 2)
             self.assertEqual(len(cond["chains"]), 1)
@@ -1492,6 +1494,19 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual([m["tag"] for m in norms["misconceptions"]["active"]], ["frobenius_not_induced"])
             self.assertEqual(len(data["active_misconceptions"]), 1)
             self.assertEqual(data["active_misconceptions"][0]["concept_id"], "c_matrix_norms")
+
+            # Verify chronological metadata extraction and source module formatting
+            self.assertEqual(norms["chronology"]["order"], 1)
+            self.assertEqual(cond["chronology"]["order"], 2)
+            self.assertEqual(norms["chronology"]["module_title"], "03 · Conditioning" if norms["chronology"]["module_title"].startswith("03") else "Lecture 03 Conditioning")
+            self.assertEqual(
+                student._clean_source_module_title("sources/professor/Introduction and Context 3e2f83c3d9b380089913d6be3daba3f8.pdf"),
+                "Introduction and Context",
+            )
+            self.assertEqual(
+                student._clean_source_module_title("sources/external/04_hw_optimizations.md"),
+                "04 · HW Optimizations",
+            )
 
     def test_xss_escaping_and_unicode_preservation(self) -> None:
         import kb
