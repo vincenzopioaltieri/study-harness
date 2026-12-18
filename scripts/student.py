@@ -51,6 +51,9 @@ MISCONCEPTION_PENALTY_BASE = 0.85
 
 DEFAULT_DASHBOARD_TEMPLATE = kb.REPO_ROOT / "assets" / "dashboard.html"
 DASHBOARD_DATA_PLACEHOLDER = "__TUTOR_STUDIO_DATA__"
+_TRAILING_HASH_RE = re.compile(r"[\s_-]+[0-9a-f]{16,64}$", re.IGNORECASE)
+_NATURAL_TOKEN_RE = re.compile(r"(\d+)")
+_ACRONYMS = {"ai": "AI", "ml": "ML", "hw": "HW", "sw": "SW", "cpu": "CPU", "gpu": "GPU", "iot": "IoT", "isa": "ISA", "ram": "RAM", "fpga": "FPGA", "asic": "ASIC"}
 
 
 def _to_utc(value: dt.datetime | str) -> dt.datetime:
@@ -1153,6 +1156,161 @@ def _activity_summary(
     }
 
 
+def _natural_sort_key(text: str) -> list[tuple[int, int | str]]:
+    """Type-safe natural sort key splitting numeric and alphabetic segments."""
+    return [
+        (0, int(tok)) if tok.isdigit() else (1, tok.lower())
+        for tok in _NATURAL_TOKEN_RE.split(text)
+        if tok
+    ]
+
+
+def _clean_source_module_title(rel_path: str) -> str:
+    """Format a source file path into a clean human lecture/module title."""
+    if not rel_path:
+        return "Appunti del corso"
+    stem = _TRAILING_HASH_RE.sub("", Path(rel_path).stem).strip()
+    cleaned = re.sub(r"[_]+", " ", stem).strip()
+    if not cleaned:
+        return Path(rel_path).name
+    num_match = re.match(r"^(\d{1,3})[\s.-]+(.+)$", cleaned)
+    prefix = ""
+    body = cleaned
+    if num_match:
+        prefix = f"{num_match.group(1)} · "
+        body = num_match.group(2).strip()
+    # Title-case only if the stem was all-lowercase snake_case
+    if body == body.lower():
+        words = [
+            _ACRONYMS.get(w.lower(), w.capitalize())
+            for w in body.split()
+        ]
+        body = " ".join(words)
+    return f"{prefix}{body}"
+
+
+def _build_chronology_map(
+    kb_concepts: Mapping[str, Mapping[str, Any]],
+    rollover_hour: int,
+) -> dict[str, dict[str, Any]]:
+    """Compute chronological module and topic order from KB provenance and timestamps."""
+    raw_items: list[dict[str, Any]] = []
+    module_meta: dict[str, dict[str, Any]] = {}
+
+    for file_idx, (cid, c_kb) in enumerate(kb_concepts.items()):
+        created_at = str(c_kb.get("created_at") or "")
+        studied_date = ""
+        if created_at:
+            try:
+                studied_date = schedule.logical_day(created_at, rollover_hour=rollover_hour).isoformat()
+            except Exception:
+                studied_date = created_at[:10]
+
+        provs = c_kb.get("provenance") or []
+        p0 = provs[0] if provs and isinstance(provs[0], Mapping) else {}
+        rel_path = str(p0.get("rel_path") or "")
+        loc = p0.get("locator") if isinstance(p0.get("locator"), Mapping) else {}
+        page = loc.get("page") if isinstance(loc, Mapping) else None
+        line_start = loc.get("line_start") if isinstance(loc, Mapping) else None
+        if isinstance(page, int) and not isinstance(page, bool):
+            loc_num = page
+            locator_label = f"p. {page}"
+        elif isinstance(line_start, int) and not isinstance(line_start, bool):
+            loc_num = line_start
+            locator_label = f"sez. {line_start}"
+        else:
+            loc_num = 10**9
+            locator_label = ""
+
+        section = ""
+        if isinstance(loc, Mapping):
+            section = str(loc.get("section") or loc.get("heading") or "").strip()
+
+        mod_key = rel_path or "course_notes"
+        m_info = module_meta.get(mod_key)
+        if m_info is None:
+            module_meta[mod_key] = {
+                "module_key": mod_key,
+                "module_title": _clean_source_module_title(rel_path),
+                "studied_date": studied_date or "9999-12-31",
+                "first_idx": file_idx,
+            }
+        else:
+            if studied_date and studied_date < m_info["studied_date"]:
+                m_info["studied_date"] = studied_date
+
+        raw_items.append(
+            {
+                "cid": cid,
+                "created_at": created_at,
+                "studied_date": studied_date,
+                "module_key": mod_key,
+                "loc_num": loc_num,
+                "locator_label": locator_label,
+                "section": section,
+                "file_idx": file_idx,
+            }
+        )
+
+    ordered_modules = sorted(
+        module_meta.values(),
+        key=lambda m: (m["studied_date"], _natural_sort_key(m["module_key"]), m["first_idx"]),
+    )
+    mod_rank = {m["module_key"]: idx + 1 for idx, m in enumerate(ordered_modules)}
+
+    raw_items.sort(
+        key=lambda item: (mod_rank[item["module_key"]], item["loc_num"], item["file_idx"])
+    )
+
+    # Split oversized single-file decks (>10 concepts) into ~8-concept chronological parts (7±2 UX rule)
+    by_mod: dict[str, list[dict[str, Any]]] = {}
+    for item in raw_items:
+        by_mod.setdefault(item["module_key"], []).append(item)
+
+    expanded_blocks: list[tuple[str, str, str, list[dict[str, Any]]]] = []
+    for m in ordered_modules:
+        m_key = m["module_key"]
+        m_items = by_mod.get(m_key, [])
+        if not m_items:
+            continue
+        s_date = m["studied_date"] if m["studied_date"] != "9999-12-31" else ""
+        base_title = m["module_title"]
+        if len(m_items) <= 10:
+            expanded_blocks.append((m_key, base_title, s_date, m_items))
+        else:
+            num_parts = math.ceil(len(m_items) / 8)
+            chunk_size = math.ceil(len(m_items) / num_parts)
+            for p_idx in range(num_parts):
+                part_slice = m_items[p_idx * chunk_size : (p_idx + 1) * chunk_size]
+                if not part_slice:
+                    continue
+                first_loc = part_slice[0]["locator_label"]
+                last_loc = part_slice[-1]["locator_label"]
+                range_suffix = ""
+                if first_loc.startswith("p. ") and last_loc.startswith("p. "):
+                    p_start, p_end = first_loc[3:], last_loc[3:]
+                    range_suffix = f" (p. {p_start})" if p_start == p_end else f" (p. {p_start}–{p_end})"
+                part_title = f"{base_title} · Parte {p_idx + 1}{range_suffix}"
+                expanded_blocks.append((f"{m_key}#part{p_idx + 1}", part_title, s_date, part_slice))
+
+    out: dict[str, dict[str, Any]] = {}
+    global_idx = 0
+    for block_order, (b_key, b_title, s_date, b_items) in enumerate(expanded_blocks, start=1):
+        for item in b_items:
+            global_idx += 1
+            out[item["cid"]] = {
+                "order": global_idx,
+                "created_at": item["created_at"],
+                "studied_date": s_date or item["studied_date"],
+                "module_key": b_key,
+                "module_title": b_title,
+                "module_order": block_order,
+                "locator_label": item["locator_label"],
+                "section": item["section"],
+            }
+    return out
+
+
 def build_dashboard_payload(
     course_dir: Path,
     *,
@@ -1238,6 +1396,10 @@ def build_dashboard_payload(
     active_misconceptions_all: list[dict[str, Any]] = []
     due_now = 0
     concepts_payload: list[dict[str, Any]] = []
+    req_modalities = list(rules.get("modalities_required") or sorted(kb.VALID_MODALITIES))
+    desired_retention = float(rules.get("desired_retention", schedule.DEFAULTS["desired_retention"]))
+    exam_dates = list(rules.get("exam_dates") or [])
+    chronology_by_id = _build_chronology_map(kb_concepts, rollover_hour)
 
     for item in ranked_entries:
         cid = item["concept_id"]
@@ -1266,6 +1428,24 @@ def build_dashboard_payload(
                 }
             )
 
+        sup_set = set(c_kb.get("supported_modalities") or ())
+        m_req = [m for m in req_modalities if m in sup_set]
+        fsrs_cur = c_state.get("fsrs") or schedule.empty_fsrs_state()
+        next_intervals_days: dict[str, int] = {}
+        for rating in (1, 2, 3, 4):
+            sim = schedule.review_fsrs(
+                fsrs_cur,
+                rating,
+                now_ts,
+                modality=item["recommended_modality"],
+                desired_retention=desired_retention,
+                exam_dates=exam_dates,
+                exam_relevance=item["exam_relevance"],
+                required_modalities=m_req,
+            )
+            sim_due_day = schedule.logical_day(sim["due_date"], rollover_hour=rollover_hour)
+            next_intervals_days[str(rating)] = max(1, (sim_due_day - today).days)
+
         concepts_payload.append(
             {
                 "concept_id": cid,
@@ -1284,6 +1464,8 @@ def build_dashboard_payload(
                 "uncapped_due_date": item["uncapped_due_date"],
                 "interval_capped_reason": item["interval_capped_reason"],
                 "recommended_modality": item["recommended_modality"],
+                "next_intervals_days": next_intervals_days,
+                "chronology": chronology_by_id.get(cid),
                 "projected_exam_retrievability": (
                     _round4(item["projected_exam_retrievability"])
                     if item["projected_exam_retrievability"] is not None

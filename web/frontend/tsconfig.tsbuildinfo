@@ -1,0 +1,1 @@
+{"root":["./src/App.tsx","./src/api.ts","./src/main.tsx","./src/types.ts","./src/components/FsrsCurve.tsx","./src/views/CourseExamView.tsx","./src/views/SkillTreeView.tsx","./src/views/StudySessionView.tsx","./src/views/TodayView.tsx"],"version":"5.7.3"}
