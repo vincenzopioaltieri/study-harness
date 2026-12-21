@@ -1,166 +1,129 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="520" viewBox="0 0 1200 520" role="img" aria-label="study-harness end-to-end architecture diagram">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="520" viewBox="0 0 1200 520" role="img" aria-label="Tutor Studio end-to-end deterministic architecture across agent harnesses, 4 Python scripts, course storage, and local web/HTML interfaces">
   <defs>
-    <linearGradient id="archBg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0B1120"/>
-      <stop offset="100%" stop-color="#111827"/>
-    </linearGradient>
-    <marker id="arrowCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38BDF8"/>
+    <marker id="arrIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#6366F1"/>
     </marker>
-    <marker id="arrowGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34D399"/>
+    <marker id="arrEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#10B981"/>
     </marker>
-    <marker id="arrowViolet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#A78BFA"/>
+    <marker id="arrAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#F59E0B"/>
     </marker>
-    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="#FBBF24"/>
+    <marker id="arrSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748B"/>
     </marker>
   </defs>
 
   <!-- Outer Frame -->
-  <rect x="2" y="2" width="1196" height="516" rx="16" fill="url(#archBg)" stroke="#1E293B" stroke-width="2"/>
+  <rect x="1" y="1" width="1198" height="518" rx="16" fill="#0F172A" stroke="#26334D" stroke-width="1.5"/>
 
   <!-- Header -->
   <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif">
-    <text x="36" y="42" font-size="20" font-weight="700" fill="#F8FAFC">End-to-End Deterministic Architecture</text>
-    <text x="36" y="64" font-size="13" fill="#94A3B8">LLM reasoning &amp; vision live in Antigravity (.agents/)  ·  All state writes, validation &amp; scheduling live in pure Python (scripts/)</text>
+    <text x="36" y="42" font-size="20" font-weight="700" fill="#F8FAFC">Deterministic Local-First Architecture</text>
+    <text x="36" y="64" font-size="13" fill="#94A3B8">Agent harnesses handle reasoning &amp; vision  ·  4 pure-Python scripts own every state write  ·  Local Web App &amp; HTML Hub stay strictly synced</text>
   </g>
 
-  <!-- Governance Banner (EXAMRULES.md) -->
-  <rect x="36" y="84" width="1128" height="44" rx="10" fill="#1C1917" stroke="#FBBF24" stroke-opacity="0.5" stroke-width="1.3"/>
+  <!-- Governance Banner -->
+  <rect x="36" y="84" width="1128" height="42" rx="10" fill="#162033" stroke="#F59E0B" stroke-opacity="0.55" stroke-width="1.2"/>
   <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif">
-    <rect x="52" y="94" width="154" height="24" rx="6" fill="#FBBF24" fill-opacity="0.16"/>
-    <text x="129" y="110" font-size="12" font-weight="700" fill="#FBBF24" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">EXAMRULES.md</text>
-    <text x="224" y="111" font-size="12.5" fill="#E2E8F0">Loaded before every ingest, lesson &amp; review:  exam_dates · rigor_level · modalities_required · allowed_aids · desired_retention</text>
+    <rect x="50" y="93" width="144" height="24" rx="6" fill="#F59E0B" fill-opacity="0.16"/>
+    <text x="122" y="109" font-size="12" font-weight="700" fill="#FBBF24" text-anchor="middle" font-family="ui-monospace, monospace">EXAMRULES.md</text>
+    <text x="210" y="110" font-size="12.5" fill="#E2E8F0">Exam dates · language · rigor level · required modalities · allowed aids · desired retention — enforced before every turn</text>
   </g>
 
-  <!-- Vertical governance arrows -->
-  <line x1="364" y1="128" x2="364" y2="152" stroke="#FBBF24" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#arrowAmber)"/>
-  <line x1="600" y1="128" x2="600" y2="152" stroke="#FBBF24" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#arrowAmber)"/>
-  <line x1="836" y1="128" x2="836" y2="152" stroke="#FBBF24" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#arrowAmber)"/>
-  <line x1="1062" y1="128" x2="1062" y2="152" stroke="#FBBF24" stroke-width="1.5" stroke-dasharray="3 3" marker-end="url(#arrowAmber)"/>
+  <!-- Governance down-arrows -->
+  <line x1="184" y1="126" x2="184" y2="152" stroke="#F59E0B" stroke-width="1.4" stroke-dasharray="3 3" marker-end="url(#arrAmber)"/>
+  <line x1="460" y1="126" x2="460" y2="152" stroke="#F59E0B" stroke-width="1.4" stroke-dasharray="3 3" marker-end="url(#arrAmber)"/>
+  <line x1="736" y1="126" x2="736" y2="152" stroke="#F59E0B" stroke-width="1.4" stroke-dasharray="3 3" marker-end="url(#arrAmber)"/>
+  <line x1="1018" y1="126" x2="1018" y2="152" stroke="#F59E0B" stroke-width="1.4" stroke-dasharray="3 3" marker-end="url(#arrAmber)"/>
 
-  <!-- 5 Columns: x = 36, 264, 492, 720, 948 | width = 204 | gap = 24 -->
-  <!-- Column 1: Read-Only Sources -->
+  <!-- 4 Architectural Columns (width = 258, gap = 24) -->
+  <!-- Column 1: Agent Harnesses & Read-Only Sources -->
   <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif">
-    <rect x="36" y="156" width="204" height="244" rx="12" fill="#0F1B2E" stroke="#38BDF8" stroke-opacity="0.55" stroke-width="1.4"/>
-    <text x="138" y="182" font-size="14" font-weight="700" fill="#38BDF8" text-anchor="middle">1. Read-Only Sources</text>
-    <text x="138" y="200" font-size="11" fill="#94A3B8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">courses/&lt;slug&gt;/sources/</text>
-    <line x1="54" y1="212" x2="222" y2="212" stroke="#1E3A5F" stroke-width="1"/>
+    <rect x="36" y="156" width="260" height="328" rx="12" fill="#162033" stroke="#26334D" stroke-width="1.2"/>
+    <text x="54" y="184" font-size="14" font-weight="700" fill="#F8FAFC">1. Harnesses &amp; Sources</text>
+    <text x="54" y="203" font-size="12" fill="#94A3B8">Reasoning, vision &amp; inputs</text>
 
-    <rect x="52" y="224" width="172" height="44" rx="8" fill="#132640" stroke="#38BDF8" stroke-opacity="0.3"/>
-    <text x="138" y="243" font-size="12" font-weight="600" fill="#F8FAFC" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">professor/</text>
-    <text x="138" y="259" font-size="11" fill="#94A3B8" text-anchor="middle">Canonical slides &amp; notes</text>
+    <rect x="52" y="220" width="228" height="106" rx="10" fill="#0F172A" stroke="#334155"/>
+    <text x="66" y="242" font-size="12.5" font-weight="700" fill="#A5B4FC">Agent Layer</text>
+    <text x="66" y="262" font-size="12" fill="#CBD5E1">Antigravity · Codex · Claude Code</text>
+    <text x="66" y="280" font-size="12" fill="#CBD5E1">OpenCode · Pi (.agents/ + .claude/)</text>
+    <text x="66" y="302" font-size="11.5" fill="#94A3B8" font-family="ui-monospace, monospace">ingest · study · review skills</text>
 
-    <rect x="52" y="278" width="172" height="44" rx="8" fill="#132640" stroke="#38BDF8" stroke-opacity="0.3"/>
-    <text x="138" y="297" font-size="12" font-weight="600" fill="#F8FAFC" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">exams/</text>
-    <text x="138" y="313" font-size="11" fill="#94A3B8" text-anchor="middle">Past papers &amp; solutions</text>
-
-    <rect x="52" y="332" width="172" height="44" rx="8" fill="#132640" stroke="#38BDF8" stroke-opacity="0.3"/>
-    <text x="138" y="351" font-size="12" font-weight="600" fill="#F8FAFC" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">external/</text>
-    <text x="138" y="367" font-size="11" fill="#94A3B8" text-anchor="middle">Textbooks &amp; references</text>
+    <rect x="52" y="340" width="228" height="126" rx="10" fill="#0F172A" stroke="#334155"/>
+    <text x="66" y="362" font-size="12.5" font-weight="700" fill="#FBBF24">sources/ (Read-Only)</text>
+    <text x="66" y="384" font-size="12" fill="#CBD5E1">professor/  → canonical slides</text>
+    <text x="66" y="404" font-size="12" fill="#CBD5E1">exams/      → past papers</text>
+    <text x="66" y="424" font-size="12" fill="#CBD5E1">external/   → textbooks &amp; notes</text>
+    <text x="66" y="448" font-size="11.5" fill="#94A3B8">SHA-256 verified · never mutated</text>
   </g>
 
-  <!-- Arrow 1 -> 2 -->
-  <line x1="240" y1="278" x2="260" y2="278" stroke="#38BDF8" stroke-width="2" marker-end="url(#arrowCyan)"/>
+  <line x1="296" y1="320" x2="324" y2="320" stroke="#6366F1" stroke-width="2" marker-end="url(#arrIndigo)"/>
 
-  <!-- Column 2: Ingest + Objective KB -->
+  <!-- Column 2: 4 Deterministic Python Scripts -->
   <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif">
-    <rect x="264" y="156" width="204" height="244" rx="12" fill="#0E2022" stroke="#34D399" stroke-opacity="0.55" stroke-width="1.4"/>
-    <text x="366" y="182" font-size="14" font-weight="700" fill="#34D399" text-anchor="middle">2. Ingest &amp; Course KB</text>
-    <text x="366" y="200" font-size="11" fill="#94A3B8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">ingest.py  +  kb.py</text>
-    <line x1="282" y1="212" x2="450" y2="212" stroke="#1E3F3B" stroke-width="1"/>
+    <rect x="328" y="156" width="260" height="328" rx="12" fill="#162033" stroke="#4F46E5" stroke-width="1.4"/>
+    <text x="346" y="184" font-size="14" font-weight="700" fill="#F8FAFC">2. Deterministic Core</text>
+    <text x="346" y="203" font-size="12" fill="#A5B4FC">scripts/ · atomic locks + UTF-8</text>
 
-    <rect x="280" y="224" width="172" height="44" rx="8" fill="#132C2C" stroke="#34D399" stroke-opacity="0.3"/>
-    <text x="366" y="243" font-size="12" font-weight="600" fill="#F8FAFC" text-anchor="middle">Poppler PDF Triage</text>
-    <text x="366" y="259" font-size="11" fill="#94A3B8" text-anchor="middle">SHA-256 + chunked PNGs</text>
+    <rect x="344" y="220" width="228" height="54" rx="9" fill="#0F172A" stroke="#26334D"/>
+    <text x="358" y="241" font-size="12.5" font-weight="700" fill="#F8FAFC" font-family="ui-monospace, monospace">ingest.py</text>
+    <text x="358" y="260" font-size="12" fill="#94A3B8">Poppler triage, chunking, report</text>
 
-    <rect x="280" y="278" width="172" height="44" rx="8" fill="#132C2C" stroke="#34D399" stroke-opacity="0.3"/>
-    <text x="366" y="297" font-size="12" font-weight="600" fill="#F8FAFC" text-anchor="middle">BM25 Dedup + DAG</text>
-    <text x="366" y="313" font-size="11" fill="#94A3B8" text-anchor="middle">Proof-preserving chains</text>
+    <rect x="344" y="284" width="228" height="54" rx="9" fill="#0F172A" stroke="#26334D"/>
+    <text x="358" y="305" font-size="12.5" font-weight="700" fill="#F8FAFC" font-family="ui-monospace, monospace">kb.py</text>
+    <text x="358" y="324" font-size="12" fill="#94A3B8">BM25 dedup, DAG check, commits</text>
 
-    <rect x="280" y="332" width="172" height="52" rx="8" fill="#0B1F1F" stroke="#34D399" stroke-opacity="0.45"/>
-    <text x="366" y="351" font-size="11" font-weight="600" fill="#34D399" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">kb/*.jsonl + manifest</text>
-    <text x="366" y="368" font-size="10.5" fill="#CBD5E1" text-anchor="middle">concepts · props · chains</text>
+    <rect x="344" y="348" width="228" height="54" rx="9" fill="#0F172A" stroke="#26334D"/>
+    <text x="358" y="369" font-size="12.5" font-weight="700" fill="#F8FAFC" font-family="ui-monospace, monospace">student.py</text>
+    <text x="358" y="388" font-size="12" fill="#94A3B8">Rubrics, ledger, 6-dim, dashboard</text>
+
+    <rect x="344" y="412" width="228" height="54" rx="9" fill="#0F172A" stroke="#26334D"/>
+    <text x="358" y="433" font-size="12.5" font-weight="700" fill="#F8FAFC" font-family="ui-monospace, monospace">schedule.py</text>
+    <text x="358" y="452" font-size="12" fill="#94A3B8">Clean-room FSRS-6 + exam cap</text>
   </g>
 
-  <!-- Arrow 2 -> 3 -->
-  <line x1="468" y1="278" x2="488" y2="278" stroke="#34D399" stroke-width="2" marker-end="url(#arrowGreen)"/>
+  <line x1="588" y1="320" x2="616" y2="320" stroke="#10B981" stroke-width="2" marker-end="url(#arrEmerald)"/>
 
-  <!-- Column 3: Antigravity Tutoring Layer -->
+  <!-- Column 3: Dual-Model Filesystem State -->
   <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif">
-    <rect x="492" y="156" width="204" height="244" rx="12" fill="#1B1630" stroke="#A78BFA" stroke-opacity="0.6" stroke-width="1.4"/>
-    <text x="594" y="182" font-size="14" font-weight="700" fill="#A78BFA" text-anchor="middle">3. Antigravity Layer</text>
-    <text x="594" y="200" font-size="11" fill="#94A3B8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">.agents/rules &amp; skills</text>
-    <line x1="510" y1="212" x2="678" y2="212" stroke="#35285A" stroke-width="1"/>
+    <rect x="620" y="156" width="248" height="328" rx="12" fill="#162033" stroke="#26334D" stroke-width="1.2"/>
+    <text x="638" y="184" font-size="14" font-weight="700" fill="#F8FAFC">3. Dual-Model State</text>
+    <text x="638" y="203" font-size="12" fill="#94A3B8">Plain JSON/JSONL · Zero DB</text>
 
-    <rect x="508" y="224" width="172" height="40" rx="8" fill="#241D40" stroke="#A78BFA" stroke-opacity="0.35"/>
-    <text x="594" y="241" font-size="12" font-weight="600" fill="#F8FAFC" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">tutor-core.md</text>
-    <text x="594" y="256" font-size="10.5" fill="#CBD5E1" text-anchor="middle">Always-on rigor contract</text>
+    <rect x="636" y="220" width="216" height="114" rx="10" fill="#0F172A" stroke="#334155"/>
+    <text x="650" y="242" font-size="12.5" font-weight="700" fill="#34D399">Objective Course KB</text>
+    <text x="650" y="264" font-size="12" fill="#CBD5E1">concepts.jsonl · propositions</text>
+    <text x="650" y="284" font-size="12" fill="#CBD5E1">chains.jsonl · problems.jsonl</text>
+    <text x="650" y="304" font-size="12" fill="#94A3B8">ingest_manifest.json + issues[]</text>
 
-    <rect x="508" y="272" width="172" height="62" rx="8" fill="#241D40" stroke="#A78BFA" stroke-opacity="0.35"/>
-    <text x="594" y="290" font-size="11.5" font-weight="600" fill="#E9D5FF" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">/ingest-course</text>
-    <text x="594" y="307" font-size="11.5" font-weight="600" fill="#E9D5FF" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">/study-session</text>
-    <text x="594" y="324" font-size="11.5" font-weight="600" fill="#E9D5FF" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">/review-queue</text>
-
-    <rect x="508" y="342" width="172" height="42" rx="8" fill="#18122B" stroke="#A78BFA" stroke-opacity="0.45"/>
-    <text x="594" y="360" font-size="11.5" font-weight="600" fill="#A78BFA" text-anchor="middle">Pre-Committed Rubrics</text>
-    <text x="594" y="375" font-size="10.5" fill="#CBD5E1" text-anchor="middle">Text · LaTeX · Photo grading</text>
+    <rect x="636" y="348" width="216" height="118" rx="10" fill="#0F172A" stroke="#334155"/>
+    <text x="650" y="370" font-size="12.5" font-weight="700" fill="#A5B4FC">Subjective Student Model</text>
+    <text x="650" y="392" font-size="12" fill="#CBD5E1">rubrics_committed.jsonl</text>
+    <text x="650" y="412" font-size="12" fill="#CBD5E1">assessments.jsonl (append-only)</text>
+    <text x="650" y="432" font-size="12" fill="#CBD5E1">state.json (rebuildable snapshot)</text>
+    <text x="650" y="452" font-size="11.5" fill="#94A3B8">POSIX flock / Windows msvcrt</text>
   </g>
 
-  <!-- Arrow 3 -> 4 -->
-  <line x1="696" y1="278" x2="716" y2="278" stroke="#A78BFA" stroke-width="2" marker-end="url(#arrowViolet)"/>
+  <line x1="868" y1="320" x2="896" y2="320" stroke="#64748B" stroke-width="2" marker-end="url(#arrSlate)"/>
 
-  <!-- Column 4: Immutable Student Ledger -->
+  <!-- Column 4: Local Student Interfaces -->
   <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif">
-    <rect x="720" y="156" width="204" height="244" rx="12" fill="#1B1630" stroke="#A78BFA" stroke-opacity="0.55" stroke-width="1.4"/>
-    <text x="822" y="182" font-size="14" font-weight="700" fill="#C4B5FD" text-anchor="middle">4. Student Model</text>
-    <text x="822" y="200" font-size="11" fill="#94A3B8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">scripts/student.py</text>
-    <line x1="738" y1="212" x2="906" y2="212" stroke="#35285A" stroke-width="1"/>
+    <rect x="900" y="156" width="264" height="328" rx="12" fill="#162033" stroke="#10B981" stroke-opacity="0.6" stroke-width="1.3"/>
+    <text x="918" y="184" font-size="14" font-weight="700" fill="#F8FAFC">4. Student Interfaces</text>
+    <text x="918" y="203" font-size="12" fill="#34D399">100% local · zero cloud lock-in</text>
 
-    <rect x="736" y="224" width="172" height="44" rx="8" fill="#241D40" stroke="#A78BFA" stroke-opacity="0.3"/>
-    <text x="822" y="242" font-size="11.5" font-weight="600" fill="#F8FAFC" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">rubrics_committed</text>
-    <text x="822" y="258" font-size="10.5" fill="#94A3B8" text-anchor="middle">Locked criteria &amp; traps</text>
+    <rect x="916" y="220" width="232" height="128" rx="10" fill="#0F172A" stroke="#4F46E5" stroke-opacity="0.7"/>
+    <text x="930" y="242" font-size="12.5" font-weight="700" fill="#F8FAFC">Local Web App (web/)</text>
+    <text x="930" y="262" font-size="12" fill="#A5B4FC">FastAPI + React 19 (./web/start.sh)</text>
+    <text x="930" y="284" font-size="12" fill="#CBD5E1">· Oggi: 1 focus CTA &amp; Top 5</text>
+    <text x="930" y="304" font-size="12" fill="#CBD5E1">· Studia: Space / H / 1–4 / Z</text>
+    <text x="930" y="324" font-size="12" fill="#CBD5E1">· Percorso: Concept Map + Exam</text>
 
-    <rect x="736" y="278" width="172" height="44" rx="8" fill="#241D40" stroke="#A78BFA" stroke-opacity="0.3"/>
-    <text x="822" y="296" font-size="11.5" font-weight="600" fill="#F8FAFC" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">assessments.jsonl</text>
-    <text x="822" y="312" font-size="10.5" fill="#94A3B8" text-anchor="middle">Append-only + overrides</text>
-
-    <rect x="736" y="332" width="172" height="52" rx="8" fill="#18122B" stroke="#A78BFA" stroke-opacity="0.45"/>
-    <text x="822" y="351" font-size="11.5" font-weight="600" fill="#C4B5FD" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">student/state.json</text>
-    <text x="822" y="368" font-size="10.5" fill="#CBD5E1" text-anchor="middle">6-dim rebuild + receipts</text>
+    <rect x="916" y="362" width="232" height="104" rx="10" fill="#0F172A" stroke="#334155"/>
+    <text x="930" y="384" font-size="12.5" font-weight="700" fill="#F8FAFC">Zero-Server Course Hub</text>
+    <text x="930" y="404" font-size="12" fill="#34D399">student.py dashboard --out ...</text>
+    <text x="930" y="426" font-size="12" fill="#CBD5E1">Single-file HTML/SVG artifact</text>
+    <text x="930" y="446" font-size="12" fill="#94A3B8">IDE side pane or local browser</text>
   </g>
-
-  <!-- Arrow 4 -> 5 -->
-  <line x1="924" y1="278" x2="944" y2="278" stroke="#FBBF24" stroke-width="2" marker-end="url(#arrowAmber)"/>
-
-  <!-- Column 5: FSRS-6 Scheduler -->
-  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif">
-    <rect x="948" y="156" width="216" height="244" rx="12" fill="#211A14" stroke="#FBBF24" stroke-opacity="0.55" stroke-width="1.4"/>
-    <text x="1056" y="182" font-size="14" font-weight="700" fill="#FBBF24" text-anchor="middle">5. FSRS-6 Scheduler</text>
-    <text x="1056" y="200" font-size="11" fill="#94A3B8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">scripts/schedule.py</text>
-    <line x1="966" y1="212" x2="1146" y2="212" stroke="#473620" stroke-width="1"/>
-
-    <rect x="964" y="224" width="184" height="44" rx="8" fill="#2D2318" stroke="#FBBF24" stroke-opacity="0.3"/>
-    <text x="1056" y="242" font-size="12" font-weight="600" fill="#F8FAFC" text-anchor="middle">Clean-Room FSRS-6</text>
-    <text x="1056" y="258" font-size="10.5" fill="#94A3B8" text-anchor="middle">21 params · 04:00 rollover</text>
-
-    <rect x="964" y="278" width="184" height="44" rx="8" fill="#2D2318" stroke="#FBBF24" stroke-opacity="0.3"/>
-    <text x="1056" y="296" font-size="12" font-weight="600" fill="#F8FAFC" text-anchor="middle">Exam-Date Capping</text>
-    <text x="1056" y="312" font-size="10.5" fill="#94A3B8" text-anchor="middle">R(exam) &gt;= 0.92 + buffer</text>
-
-    <rect x="964" y="332" width="184" height="52" rx="8" fill="#1D160F" stroke="#FBBF24" stroke-opacity="0.45"/>
-    <text x="1056" y="351" font-size="11.5" font-weight="600" fill="#FBBF24" text-anchor="middle">6-Factor Priority Queue</text>
-    <text x="1056" y="368" font-size="10.5" fill="#CBD5E1" text-anchor="middle">Modality rotation + explain</text>
-  </g>
-
-  <!-- Feedback Loop Arrow from Column 5 back to Column 3 -->
-  <path d="M 1056 400 L 1056 436 Q 1056 446 1046 446 L 604 446 Q 594 446 594 436 L 594 405" fill="none" stroke="#FBBF24" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arrowAmber)"/>
-  <rect x="661" y="432" width="330" height="26" rx="13" fill="#171C28" stroke="#FBBF24" stroke-opacity="0.45" stroke-width="1"/>
-  <text x="826" y="449" font-size="11.5" font-weight="600" fill="#FDE68A" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif">Next concept · target modality · active traps</text>
-
-  <!-- Bottom Invariants Bar -->
-  <rect x="36" y="470" width="1128" height="32" rx="8" fill="#0F172A" stroke="#1E293B" stroke-width="1"/>
-  <text x="600" y="490" font-size="11" fill="#94A3B8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">Hard invariants: Atomic POSIX writes (fsync + os.replace + dir_fd) · Per-course .lock · schema_version: 1 fail-closed · courses/* gitignored</text>
 </svg>

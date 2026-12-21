@@ -1,87 +1,84 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-label="study-harness — Local-first, deterministic adaptive university learning harness for Google Antigravity">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-label="Tutor Studio — Local-first, exam-governed university study studio with deterministic FSRS-6 scheduling, Concept Maps, and multi-harness AI tutoring">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0B1120"/>
-      <stop offset="55%" stop-color="#0F172A"/>
-      <stop offset="100%" stop-color="#111C33"/>
-    </linearGradient>
-    <radialGradient id="glowCyan" cx="18%" cy="30%" r="42%">
-      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.16"/>
-      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="glowViolet" cx="85%" cy="75%" r="45%">
-      <stop offset="0%" stop-color="#A78BFA" stop-opacity="0.14"/>
-      <stop offset="100%" stop-color="#A78BFA" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="emblemStroke" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#38BDF8"/>
-      <stop offset="50%" stop-color="#34D399"/>
-      <stop offset="100%" stop-color="#A78BFA"/>
-    </linearGradient>
-    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
-      <circle cx="2" cy="2" r="1" fill="#334155" opacity="0.45"/>
-    </pattern>
+    <marker id="flowArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#6366F1"/>
+    </marker>
+    <marker id="flowArrowGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#10B981"/>
+    </marker>
   </defs>
 
-  <!-- Card frame -->
-  <rect x="2" y="2" width="1196" height="316" rx="18" fill="url(#bg)" stroke="#1E293B" stroke-width="2"/>
-  <rect x="2" y="2" width="1196" height="316" rx="18" fill="url(#dots)"/>
-  <rect x="2" y="2" width="1196" height="316" rx="18" fill="url(#glowCyan)"/>
-  <rect x="2" y="2" width="1196" height="316" rx="18" fill="url(#glowViolet)"/>
+  <!-- Matte Oxford Slate Surface (zero glowing halos, zero decorative dot grids) -->
+  <rect x="1" y="1" width="1198" height="318" rx="16" fill="#0F172A" stroke="#26334D" stroke-width="1.5"/>
 
-  <!-- Original geometric emblem: Hexagonal knowledge-DAG + FSRS orbit -->
-  <g transform="translate(88, 56)">
-    <!-- Outer hexagon frame -->
-    <polygon points="68,4 126,38 126,104 68,138 10,104 10,38" fill="#0F172A" fill-opacity="0.9" stroke="url(#emblemStroke)" stroke-width="2.5"/>
-    <!-- Inner subtle hexagon -->
-    <polygon points="68,18 113,44 113,98 68,124 23,98 23,44" fill="none" stroke="#1E293B" stroke-width="1.2"/>
-    <!-- FSRS orbital timing arc -->
-    <path d="M 32 48 A 42 42 0 0 1 104 48" fill="none" stroke="#FBBF24" stroke-width="2" stroke-dasharray="4 4" stroke-linecap="round"/>
-    <!-- DAG edges -->
-    <line x1="42" y1="90" x2="68" y2="50" stroke="#38BDF8" stroke-width="2.4" stroke-linecap="round"/>
-    <line x1="94" y1="90" x2="68" y2="50" stroke="#34D399" stroke-width="2.4" stroke-linecap="round"/>
-    <line x1="42" y1="90" x2="94" y2="90" stroke="#475569" stroke-width="1.8" stroke-dasharray="3 3"/>
-    <!-- DAG nodes -->
-    <circle cx="42" cy="90" r="8" fill="#0B1120" stroke="#38BDF8" stroke-width="2.8"/>
-    <circle cx="94" cy="90" r="8" fill="#0B1120" stroke="#34D399" stroke-width="2.8"/>
-    <circle cx="68" cy="50" r="9.5" fill="#0B1120" stroke="#A78BFA" stroke-width="3"/>
-    <circle cx="68" cy="50" r="3.2" fill="#FBBF24"/>
-  </g>
+  <!-- Subtle architectural vertical rule dividing Brand (left) and System Schematic (right) -->
+  <line x1="740" y1="36" x2="740" y2="284" stroke="#1E293B" stroke-width="1.5"/>
 
-  <!-- Title & Tagline -->
+  <!-- ==================== LEFT: BRAND IDENTITY ==================== -->
   <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif">
-    <text x="258" y="114" font-size="52" font-weight="800" fill="#F8FAFC" letter-spacing="-1">study-harness</text>
-    <!-- Version pill -->
-    <rect x="630" y="82" width="66" height="30" rx="15" fill="#162236" stroke="#38BDF8" stroke-opacity="0.55" stroke-width="1.2"/>
-    <text x="663" y="102" font-size="13" font-weight="700" fill="#38BDF8" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">v0.1</text>
+    <!-- Unified TS Brand Mark (matches web/frontend/src/App.tsx) -->
+    <rect x="52" y="48" width="54" height="54" rx="14" fill="#4F46E5"/>
+    <text x="79" y="83" font-size="23" font-weight="800" fill="#FFFFFF" text-anchor="middle" letter-spacing="-0.5">TS</text>
 
-    <text x="258" y="152" font-size="18" font-weight="500" fill="#E2E8F0">Local-first, deterministic adaptive university learning harness for Google Antigravity</text>
-    <text x="258" y="182" font-size="13.5" font-weight="400" fill="#94A3B8">Zero web server · Zero external DB · Objective Course KB + Immutable Student Model · Clean-room FSRS-6</text>
+    <!-- Wordmark + Version Tag -->
+    <text x="124" y="87" font-size="44" font-weight="800" fill="#F8FAFC" letter-spacing="-1.2">Tutor Studio</text>
+    <rect x="404" y="59" width="58" height="26" rx="13" fill="#162033" stroke="#334155" stroke-width="1"/>
+    <text x="433" y="76" font-size="12" font-weight="600" fill="#A5B4FC" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace">v0.2</text>
+
+    <!-- Core Thesis -->
+    <text x="52" y="144" font-size="18" font-weight="500" fill="#E2E8F0">Local-first, exam-governed university study studio.</text>
+    <text x="52" y="172" font-size="14" fill="#94A3B8">Objective Course KB · Immutable 6-Dim Student Model · Clean-Room FSRS-6</text>
+
+    <!-- Subtle Hairline -->
+    <line x1="52" y1="204" x2="692" y2="204" stroke="#1E293B" stroke-width="1"/>
+
+    <!-- Multi-Harness & Platform Truth Strip -->
+    <text x="52" y="232" font-size="12" font-weight="600" fill="#94A3B8">AGENT HARNESSES</text>
+    <text x="190" y="232" font-size="12.5" font-weight="500" fill="#CBD5E1">Antigravity · Codex · Claude Code · OpenCode · Pi</text>
+
+    <text x="52" y="258" font-size="12" font-weight="600" fill="#94A3B8">LOCAL SURFACES</text>
+    <text x="190" y="258" font-size="12.5" font-weight="500" fill="#CBD5E1">FastAPI + React Web App · Zero-Server Course Hub · CLI</text>
+
+    <text x="52" y="284" font-size="12" font-weight="600" fill="#94A3B8">PLATFORMS</text>
+    <text x="190" y="284" font-size="12.5" font-weight="500" fill="#CBD5E1">Linux · macOS · Windows  (zero external DB, zero API keys)</text>
   </g>
 
-  <!-- Divider line -->
-  <line x1="72" y1="216" x2="1128" y2="216" stroke="#1E293B" stroke-width="1"/>
+  <!-- ==================== RIGHT: CLEAN ARCHITECTURAL SCHEMATIC ==================== -->
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif">
+    <text x="778" y="60" font-size="12" font-weight="700" fill="#94A3B8" letter-spacing="0.8">DETERMINISTIC STUDY LOOP</text>
 
-  <!-- 4 Feature Pills (each 246px wide, 24px gap: 72 + 246 + 24 + 246 + 24 + 246 + 24 + 246 = 1128) -->
-  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Helvetica, Arial, sans-serif" font-size="14" font-weight="600">
-    <!-- Pill 1 -->
-    <rect x="72" y="240" width="246" height="44" rx="22" fill="#131F33" stroke="#38BDF8" stroke-opacity="0.45" stroke-width="1.3"/>
-    <circle cx="98" cy="262" r="5" fill="#38BDF8"/>
-    <text x="204" y="267" fill="#E2E8F0" text-anchor="middle">Multimodal Ingest</text>
+    <!-- Node 1: Course Sources -->
+    <rect x="778" y="80" width="174" height="62" rx="12" fill="#162033" stroke="#26334D" stroke-width="1.2"/>
+    <circle cx="798" cy="102" r="4.5" fill="#F59E0B"/>
+    <text x="812" y="106" font-size="13" font-weight="700" fill="#F8FAFC">Course Sources</text>
+    <text x="794" y="126" font-size="12" fill="#94A3B8">PDFs · Photos · Exams</text>
 
-    <!-- Pill 2 -->
-    <rect x="342" y="240" width="246" height="44" rx="22" fill="#122327" stroke="#34D399" stroke-opacity="0.45" stroke-width="1.3"/>
-    <circle cx="368" cy="262" r="5" fill="#34D399"/>
-    <text x="474" y="267" fill="#E2E8F0" text-anchor="middle">Course KB + DAG</text>
+    <!-- Connector 1 -> 2 -->
+    <line x1="952" y1="111" x2="982" y2="111" stroke="#6366F1" stroke-width="1.8" marker-end="url(#flowArrow)"/>
 
-    <!-- Pill 3 -->
-    <rect x="612" y="240" width="246" height="44" rx="22" fill="#1D1933" stroke="#A78BFA" stroke-opacity="0.45" stroke-width="1.3"/>
-    <circle cx="638" cy="262" r="5" fill="#A78BFA"/>
-    <text x="744" y="267" fill="#E2E8F0" text-anchor="middle">6-Dim Student Model</text>
+    <!-- Node 2: Deterministic Core -->
+    <rect x="986" y="80" width="166" height="62" rx="12" fill="#162033" stroke="#4F46E5" stroke-width="1.4"/>
+    <circle cx="1006" cy="102" r="4.5" fill="#6366F1"/>
+    <text x="1020" y="106" font-size="13" font-weight="700" fill="#F8FAFC">Python Core</text>
+    <text x="1002" y="126" font-size="12" fill="#A5B4FC">KB · Ledger · FSRS-6</text>
 
-    <!-- Pill 4 -->
-    <rect x="882" y="240" width="246" height="44" rx="22" fill="#241E17" stroke="#FBBF24" stroke-opacity="0.45" stroke-width="1.3"/>
-    <circle cx="908" cy="262" r="5" fill="#FBBF24"/>
-    <text x="1014" y="267" fill="#E2E8F0" text-anchor="middle">FSRS-6 Scheduler</text>
+    <!-- Vertical Connector 2 -> 3 -->
+    <line x1="1069" y1="142" x2="1069" y2="174" stroke="#10B981" stroke-width="1.8" marker-end="url(#flowArrowGreen)"/>
+
+    <!-- Node 3: Local Web Studio & Course Hub -->
+    <rect x="778" y="178" width="374" height="96" rx="12" fill="#162033" stroke="#10B981" stroke-opacity="0.65" stroke-width="1.3"/>
+    <circle cx="798" cy="202" r="4.5" fill="#10B981"/>
+    <text x="812" y="206" font-size="13.5" font-weight="700" fill="#F8FAFC">Local Web App &amp; Course Hub</text>
+    <text x="794" y="228" font-size="12" fill="#CBD5E1">Oggi (Focus) · Studia (Space / 1–4) · Percorso (Concept Map)</text>
+
+    <!-- Mini 3-step visual roadmap inside Node 3 -->
+    <rect x="794" y="242" width="96" height="20" rx="6" fill="#0F172A" stroke="#26334D"/>
+    <text x="842" y="256" font-size="11.5" font-weight="600" fill="#34D399" text-anchor="middle">Chronological</text>
+    <text x="901" y="256" font-size="12" fill="#64748B" text-anchor="middle">·</text>
+    <rect x="912" y="242" width="104" height="20" rx="6" fill="#0F172A" stroke="#4F46E5"/>
+    <text x="964" y="256" font-size="11.5" font-weight="600" fill="#A5B4FC" text-anchor="middle">Study Order</text>
+    <text x="1027" y="256" font-size="12" fill="#64748B" text-anchor="middle">·</text>
+    <rect x="1038" y="242" width="98" height="20" rx="6" fill="#0F172A" stroke="#26334D"/>
+    <text x="1087" y="256" font-size="11.5" font-weight="600" fill="#CBD5E1" text-anchor="middle">Full DAG</text>
   </g>
 </svg>
