@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/banner.svg" alt="Tutor Studio — Local-first, exam-governed university study studio" width="100%" />
+  <img src="assets/banner.svg" alt="Study Harness — Local-first, exam-governed university study studio" width="100%" />
 </p>
 
 <p align="center">
@@ -13,11 +13,11 @@
 
 <p align="center">
   <strong>Stop studying with disposable PDF chatbots.</strong><br/>
-  <strong>Tutor Studio</strong> turns your AI coding harness (Google Antigravity, OpenAI Codex, Claude Code, OpenCode, or Pi) into a local-first, exam-governed university learning studio backed by an objective Course Knowledge Base, an immutable 6-dimension Student Model, clean-room FSRS-6 scheduling, and a distraction-free local web interface.
+  <strong>Study Harness</strong> turns your AI coding harness (Google Antigravity, OpenAI Codex, Claude Code, OpenCode, or Pi) into a local-first, exam-governed university learning studio backed by an objective Course Knowledge Base, an immutable 6-dimension Student Model, clean-room FSRS-6 scheduling, and a distraction-free local web interface.
 </p>
 
 <p align="center">
-  <a href="#why-tutor-studio">Why Tutor Studio</a> ·
+  <a href="#why-study-harness">Why Study Harness</a> ·
   <a href="#student-interfaces">Student Interfaces</a> ·
   <a href="#core-capabilities">Core Capabilities</a> ·
   <a href="#supported-agent-harnesses">Harnesses</a> ·
@@ -29,25 +29,25 @@
 
 ---
 
-## Why Tutor Studio?
+## Why Study Harness?
 
 Generic "chat with your PDF" tools lose track of what you struggled with yesterday, invent lenient grades in hindsight, gloss over handwritten derivations and diagrams, and ignore when your exam actually happens.
 
-Tutor Studio enforces a **strict dual-model architecture** entirely on your local filesystem (zero external database, zero cloud lock-in, zero extra API keys):
+Study Harness enforces a **strict dual-model architecture** entirely on your local filesystem (zero external database, zero cloud lock-in, zero extra API keys):
 
 1. **Objective Course Knowledge Base (`courses/<slug>/kb/`)** — Concepts, atomic propositions, jointly-entailing proof chains, and past-exam problems extracted with SHA-256 provenance and separated by authority (`professor`, `professor_exam`, `external`).
 2. **Immutable Student Model (`courses/<slug>/student/`)** — Append-only pre-committed grading rubrics and assessment events deterministically rebuilt into a 6-dimension mastery snapshot and FSRS-6 review schedule.
 3. **Exam Governance (`courses/<slug>/EXAMRULES.md`)** — Exam dates, language, rigor level, required modalities, allowed aids, and professor traps loaded before every study, practice, or review turn.
 
 <p align="center">
-  <img src="assets/learning-loop.svg" alt="Tutor Studio active university pedagogy loop and 6-dimension student model" width="100%" />
+  <img src="assets/learning-loop.svg" alt="Study Harness active university pedagogy loop and 6-dimension student model" width="100%" />
 </p>
 
 ---
 
 ## Student Interfaces
 
-Tutor Studio ships **two synchronized local interfaces** powered by the exact same deterministic Python engine — never raw JSON walls or hallucinated metrics:
+Study Harness ships **two synchronized local interfaces** powered by the exact same deterministic Python engine — never raw JSON walls or hallucinated metrics:
 
 ### 1. Local Web Studio (`web/` — FastAPI + React 19)
 Launch `./web/start.sh` and open `http://127.0.0.1:8000` (localhost-only with `TrustedHostMiddleware` + Origin guards):
@@ -65,7 +65,7 @@ Prefer zero local processes? Every `/ingest-course`, `/study-session`, and `/rev
 
 ## Core Capabilities
 
-| Pillar | What Tutor Studio Enforces |
+| Pillar | What Study Harness Enforces |
 | :--- | :--- |
 | **Multimodal Ingestion** | Scans `PDF`, handwritten `PNG`/`JPEG` notes, `Markdown`/`LaTeX`, and past exams via 3-call Poppler page triage (`blank_or_cover`, `digital_text_clean`, `visual_or_math_heavy`), bounded chunking, selective PNG rendering, and a **100% page-coverage Anomaly Report**. |
 | **Source Authority Separation** | Maps folder provenance strictly (`sources/professor/` → `professor`, `sources/exams/` → `professor_exam`, `sources/external/` → `external`). External intuition is tagged `[External context]` in chat and never silently overrides professor notation. |
@@ -96,7 +96,7 @@ Works out of the box across major agentic coding harnesses on **Linux, macOS, an
 ## Architecture
 
 <p align="center">
-  <img src="assets/architecture.svg" alt="Tutor Studio end-to-end deterministic architecture" width="100%" />
+  <img src="assets/architecture.svg" alt="Study Harness end-to-end deterministic architecture" width="100%" />
 </p>
 
 ### Repository Layout
@@ -326,6 +326,6 @@ npm --prefix web/frontend run typecheck && npm --prefix web/frontend run build
 
 ## Credits & Licensing
 
-- **Clean-Room Pedagogical Inspiration**: Tutor Studio draws conceptual inspiration from LearnHarness (`AGPL-3.0`) regarding active tutoring phases, pre-committed criteria, `R0–R5` hint ladders, and reasoning chains. **Tutor Studio is an independent clean-room implementation**: all Python scripts, schemas, web UI, rules, and skills were authored from scratch with zero copied source code or prompt text.
+- **Clean-Room Pedagogical Inspiration**: Study Harness draws conceptual inspiration from LearnHarness (`AGPL-3.0`) regarding active tutoring phases, pre-committed criteria, `R0–R5` hint ladders, and reasoning chains. **Study Harness is an independent clean-room implementation**: all Python scripts, schemas, web UI, rules, and skills were authored from scratch with zero copied source code or prompt text.
 - **FSRS-6 Open Specification**: [`scripts/schedule.py`](scripts/schedule.py) implements the 21-parameter **open-spaced-repetition FSRS-6 specification** clean-room in pure Python, verified in [`tests/test_schedule.py`](tests/test_schedule.py) to `<= 1e-6` parity against MIT-licensed `py-fsrs` reference vectors.
 - **License**: Released under the [MIT License](LICENSE). Copyright (c) 2026 `vincenzopioaltieri`.
